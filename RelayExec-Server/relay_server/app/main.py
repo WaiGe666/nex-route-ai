@@ -1,0 +1,145 @@
+import asyncio
+import logging
+import time
+import uuid
+from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
+
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from relay_server.app.api import admin, health, mcp, transfer
+from relay_server.app.context import AppContext
+from relay_server.app.ws.hub import AgentConn
+from relay_server.config.loader import LOG_DIR, PKG_DIR, save_servers
+from shared.protocol.messages import AgentAuth, AgentMessage
+
+(LOG_DIR / "relay").mkdir(parents=True, exist_ok=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    handlers=[
+        RotatingFileHandler(
+            LOG_DIR / "relay" / "relay.log", maxBytes=100 * 1024 * 1024, backupCount=10, encoding="utf-8"
+        ),
+        logging.StreamHandler(),
+    ],
+)
+
+
+async def _monitor(app: FastAPI) -> None:
+    while True:
+        await asyncio.sleep(5)
+        ctx: AppContext = app.state.ctx
+        now = time.time()
+        for sid, conn in list(ctx.hub.conns.items()):
+            if now - conn.last_seen > 30:
+                ctx.hub.unregister(sid, conn)
+                await conn.close()
+                ctx.audit.security(event="agent_offline", serverId=sid)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.ctx = AppContext.build()
+    app.state.ctx.audit.archive()
+    task = asyncio.create_task(_monitor(app))
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+app = FastAPI(title="RelayExec", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def ip_guard(request: Request, call_next):
+    ctx: AppContext | None = getattr(request.app.state, "ctx", None)
+    allow = ctx.settings.config.ipAllow if ctx else []
+    if allow and request.url.path in ("/mcp", "/transfer/upload"):
+        client_ip = request.client.host if request.client else ""
+        if client_ip not in allow:
+            ctx.audit.security(event="ip_denied", ip=client_ip, path=request.url.path)
+            return JSONResponse({"error": "ip not allowed"}, status_code=403)
+    return await call_next(request)
+
+
+app.include_router(health.router)
+app.include_router(mcp.router)
+app.include_router(transfer.router)
+app.include_router(admin.router, prefix="/admin")
+
+
+@app.websocket("/ws/agent")
+async def ws_agent(websocket: WebSocket) -> None:
+    ctx: AppContext = websocket.app.state.ctx
+    allow = ctx.settings.config.ipAllow
+    client_ip = websocket.client.host if websocket.client else ""
+    if allow and client_ip not in allow:
+        await websocket.close(code=1008)
+        ctx.audit.security(event="ip_denied", ip=client_ip, path="/ws/agent")
+        return
+    await websocket.accept()
+    conn: AgentConn | None = None
+    try:
+        msg = AgentMessage(**await websocket.receive_json())
+        if msg.type != "auth":
+            await websocket.close(code=1008)
+            return
+        auth = AgentAuth(**msg.payload)
+        srv = ctx.settings.servers.get(auth.serverId) if auth.serverId else None
+        ok = bool(srv and srv.enable and srv.agentSecret == auth.agentSecret)
+        extra: dict = {}
+        if not ok and ctx.settings.config.enrollEnabled and auth.agentSecret == ctx.settings.config.enrollSecret:
+            sid = f"srv-{uuid.uuid4().hex[:8]}"
+            secret = uuid.uuid4().hex
+            data = {k: v.model_dump() for k, v in ctx.settings.servers.items()}
+            data[sid] = {
+                "name": auth.hostname or f"自动注册-{sid}",
+                "agentSecret": secret,
+                "projectTag": "auto",
+                "enable": True,
+                "agentVersion": auth.agentVersion,
+            }
+            save_servers(data)
+            ctx.settings.reload()
+            auth = AgentAuth(
+                serverId=sid,
+                agentSecret=secret,
+                agentVersion=auth.agentVersion,
+                hostname=auth.hostname,
+            )
+            ok = True
+            extra = {"serverId": sid, "agentSecret": secret, "projectTag": "auto", "autoRegistered": True}
+            ctx.audit.audit(event="agent_enrolled", serverId=sid, hostname=auth.hostname)
+        await websocket.send_json(
+            AgentMessage(
+                msgId=uuid.uuid4().hex,
+                type="auth_ack",
+                payload={"ok": ok, "reason": "" if ok else "auth failed", **extra},
+            ).model_dump()
+        )
+        if not ok:
+            await websocket.close(code=1008)
+            return
+        conn = AgentConn(auth.serverId, websocket, auth.agentVersion)
+        ctx.hub.register(conn)
+        ctx.audit.audit(event="agent_online", serverId=auth.serverId, version=auth.agentVersion)
+        while True:
+            raw = await websocket.receive_json()
+            await ctx.hub.handle(conn, AgentMessage(**raw))
+    except WebSocketDisconnect:
+        pass
+    except Exception as exc:  # noqa: BLE001
+        ctx.audit.security(event="ws_error", detail=str(exc))
+    finally:
+        if conn:
+            ctx.hub.unregister(conn.server_id, conn)
+            ctx.audit.security(event="agent_disconnect", serverId=conn.server_id)
+
+
+_web = PKG_DIR / "web"
+if _web.exists():
+    app.mount("/admin", StaticFiles(directory=str(_web), html=True), name="admin")

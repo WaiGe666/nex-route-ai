@@ -1,0 +1,12 @@
+﻿<service>
+  <id>TIS_RelayAgent</id>
+  <name>TIS_RelayAgent</name>
+  <description>RelayExec service</description>
+  <executable>D:\TIS\Software\Python\python.exe</executable>
+  <arguments>"D:\TIS\Project\RelayAgent\scripts\run_agent.py"</arguments>
+  <workingdirectory>D:\TIS\Project\RelayAgent</workingdirectory>
+  <logpath>D:\TIS\Logs\RelayAgent</logpath>
+  <logmode>rotate</logmode>
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec"/>
+</service>

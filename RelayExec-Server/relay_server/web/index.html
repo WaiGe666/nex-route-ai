@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RelayExec 中继平台</title>
+<style>
+:root{--pri:#409EFF;--ok:#67C23A;--warn:#E6A23C;--err:#F56C6C;--ink:#1f2d3d;--muted:#909399;--line:#e4e7ed;--bg:#f4f6fa;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 "Microsoft YaHei",-apple-system,sans-serif;background:var(--bg);color:#303133}
+button{font-family:inherit}
+.hidden{display:none!important}
+/* login */
+#login{max-width:380px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px;box-shadow:0 10px 30px rgba(31,45,61,.08)}
+#login h1{margin:0 0 4px;font-size:20px;color:var(--ink)}
+#login p{margin:0 0 20px;color:var(--muted);font-size:13px}
+#login label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
+#login input{width:100%}
+.err{color:var(--err);font-size:12px;min-height:18px;margin-top:8px}
+/* shell */
+#app{display:flex;min-height:100vh}
+aside{width:220px;background:var(--ink);color:#c8d3de;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{padding:22px 20px;font-size:17px;font-weight:700;color:#fff;letter-spacing:.5px}
+.brand small{display:block;font-size:11px;color:#8296a8;font-weight:400;margin-top:2px}
+nav{display:flex;flex-direction:column;padding:8px}
+nav button{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:#c8d3de;text-align:left;padding:11px 14px;border-radius:8px;cursor:pointer;font-size:13px}
+nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+nav button.active{background:var(--pri);color:#fff}
+nav button .dot{width:6px;height:6px;border-radius:50%;background:#67C23A;margin-left:auto}
+.side-foot{margin-top:auto;padding:16px 20px;font-size:11px;color:#6b7d8f}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+header.top{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:12px;position:sticky;top:0;z-index:5}
+header.top h2{margin:0;font-size:16px;color:var(--ink)}
+header.top .sub{font-size:12px;color:var(--muted)}
+header.top .spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 12px;font-size:12px;background:#f0f2f5;color:#606266}
+.chip.ok{background:#f0f9eb;color:var(--ok)}
+.chip.off{background:#fef0f0;color:var(--err)}
+.content{padding:20px;flex:1}
+/* generic */
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:13px;color:#606266}
+.btn:hover{border-color:var(--pri);color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:#66b1ff;color:#fff}
+.btn.danger{background:var(--err);border-color:var(--err);color:#fff}
+.btn.danger:hover{background:#f78989;color:#fff}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--pri)}
+.btn.sm{padding:4px 10px;font-size:12px}
+input,select,textarea{border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;font-family:inherit;background:#fff;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--pri)}
+label.field{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar .grow{flex:1}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card .cap{font-size:12px;color:var(--muted)}
+.card .val{font-size:24px;font-weight:700;color:var(--ink);margin-top:6px;word-break:break-all}
+.grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-bottom:16px}
+h3.sec{margin:0 0 12px;font-size:14px;color:var(--ink)}
+table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:11px 12px;text-align:left;font-size:13px;border-bottom:1px solid #f2f4f7;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+th{background:#fafbfc;color:var(--muted);font-weight:600;font-size:12px}
+tbody tr:hover td{background:#f8fbff}
+.mono{font-family:Consolas,monospace;font-size:12px}
+.badge{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11px;color:#fff}
+.badge.on{background:var(--ok)}.badge.off{background:#c0c4cc}.badge.run{background:var(--pri)}.badge.fail{background:var(--err)}.badge.auto{background:#9b59b6}
+.empty{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:44px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
+pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:460px;overflow:auto;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.code{background:#f6f8fa;border:1px solid var(--line);border-radius:8px;padding:12px;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#24292f}
+.hint{color:var(--muted);font-size:12px}
+.row{display:flex;gap:12px}.row>*{flex:1}
+/* modal / toast */
+#mask{position:fixed;inset:0;background:rgba(15,23,36,.5);display:none;align-items:center;justify-content:center;z-index:20}
+#dlg{background:#fff;border-radius:14px;padding:22px;width:520px;max-width:92vw;max-height:86vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+#dlg h3{margin:0 0 6px;font-size:16px;color:var(--ink)}
+#dlg .dlg-sub{color:var(--muted);font-size:12px;margin-bottom:6px}
+#dlg .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+#toast{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:8px;z-index:30}
+.toast{background:#fff;border-left:4px solid var(--ok);box-shadow:0 8px 24px rgba(0,0,0,.12);border-radius:8px;padding:10px 16px;font-size:13px;color:#303133;min-width:200px}
+.toast.err{border-left-color:var(--err)}
+.checks{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px}
+.checks label{display:flex;align-items:center;gap:6px;font-size:12px;color:#606266}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>RelayExec 中继平台</h1>
+  <p>反向远程执行 · 管理控制台</p>
+  <label>用户名</label><input id="u" autocomplete="username" placeholder="admin"/>
+  <label>密码</label><input id="p" type="password" autocomplete="current-password" placeholder="请输入密码"/>
+  <div class="err" id="loginErr"></div>
+  <button class="btn pri" style="width:100%;margin-top:6px" onclick="doLogin()">登录</button>
+</div>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="brand">RelayExec<small>中继管理平台</small></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">v1.0 · 文件化配置</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div><h2 id="pageTitle">概览</h2><div class="sub" id="pageSub">运行状态与接入概况</div></div>
+      <div class="spacer"></div>
+      <span class="chip" id="enrollChip">注册：-</span>
+      <span class="chip" id="clock">-</span>
+      <button class="btn sm" onclick="settingsDlg()">接入设置</button>
+      <button class="btn sm ghost" onclick="logout()">退出</button>
+    </header>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div id="mask"><div id="dlg"></div></div>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const tok=()=>sessionStorage.getItem('relay-admin-token')||'';
+const H=()=>({'Content-Type':'application/json','X-Admin-Token':tok()});
+const S={page:'overview',servers:[],clients:[],tools:[],tasks:[],settings:{},overview:{},logsType:'relay'};
+const PAGES={
+  overview:['概览','运行状态与接入概况'],
+  servers:['服务器','Agent 首次连接后自动生成 serverId'],
+  clients:['ClientId','必须先添加，AI 客户端才能调用'],
+  tasks:['任务','执行记录与实时状态'],
+  logs:['日志','运行 / 审计 / 安全'],
+  backups:['配置备份','变更自动备份与回滚'],
+};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg,isErr){const d=document.createElement('div');d.className='toast'+(isErr?' err':'');d.textContent=msg;$('#toast').appendChild(d);setTimeout(()=>d.remove(),3200);}
+function maskOpen(){return $('#mask').style.display==='flex';}
+function modal(html){$('#dlg').innerHTML=html;$('#mask').style.display='flex';}
+function closeModal(){$('#mask').style.display='none';}
+$('#mask').addEventListener('click',e=>{if(e.target.id==='mask')closeModal();});
+
+async function api(path,opt={}){
+  const r=await fetch('/admin/api'+path,{...opt,headers:H()});
+  if(r.status===401){logout();throw new Error('登录已失效');}
+  const t=await r.text();let d;try{d=JSON.parse(t)}catch(e){d=t}
+  if(!r.ok)throw new Error((d&&d.detail)||t||('HTTP '+r.status));
+  return d;
+}
+async function doLogin(){
+  $('#loginErr').textContent='';
+  const r=await fetch('/admin/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:$('#u').value,password:$('#p').value})});
+  if(!r.ok){$('#loginErr').textContent='用户名或密码错误，或已锁定（连续 5 次失败锁 15 分钟）';return;}
+  const d=await r.json();
+  sessionStorage.setItem('relay-admin-token',d.token);
+  sessionStorage.setItem('relay-admin-user',d.username);
+  enter();
+}
+function logout(){sessionStorage.removeItem('relay-admin-token');$('#app').classList.add('hidden');$('#login').classList.remove('hidden');}
+async function enter(){
+  $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+  buildNav();await loadAll();render();
+  setInterval(()=>{ if(maskOpen())return; refreshCore().then(()=>render(false)); },5000);
+}
+function buildNav(){
+  const items=[['overview','概览'],['servers','服务器'],['clients','ClientId'],['tasks','任务'],['logs','日志'],['backups','配置备份']];
+  $('#nav').innerHTML=items.map(([k,t])=>`<button data-page="${k}" class="${S.page===k?'active':''}" onclick="go('${k}')">${t}</button>`).join('');
+}
+function go(page){S.page=page;buildNav();const [t,s]=PAGES[page];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;refreshCore().then(render);}
+async function loadAll(){
+  const [ov,sv,cl,tl,st]=await Promise.all([api('/overview'),api('/servers'),api('/clients'),api('/tools'),api('/settings')]);
+  S.overview=ov;S.servers=sv.items||[];S.clients=cl.items||[];S.tools=tl.items||[];S.settings=st||{};
+  try{S.tasks=(await api('/tasks')).items||[]}catch(e){S.tasks=[]}
+}
+async function refreshCore(){
+  try{
+    const [ov,sv,cl,tk]=await Promise.all([api('/overview'),api('/servers'),api('/clients'),api('/tasks')]);
+    S.overview=ov;S.servers=sv.items||[];S.clients=cl.items||[];S.tasks=tk.items||[];
+    $('#clock').textContent='同步 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  }catch(e){}
+}
+function render(){const [t,s]=PAGES[S.page];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;
+  const on=S.settings.enrollEnabled;
+  const chip=$('#enrollChip');chip.textContent='注册：'+(on?'开放':'已关闭');chip.className='chip '+(on?'ok':'off');
+  ({overview:renderOverview,servers:renderServers,clients:renderClients,tasks:renderTasks,logs:renderLogs,backups:renderBackups}[S.page]||renderOverview)();
+}
+/* ---------- overview ---------- */
+function renderOverview(){
+  const o=S.overview, on=S.servers.filter(x=>x.online).length;
+  const host=location.host;
+  $('#content').innerHTML=`
+  <div class="cards">
+    <div class="card"><div class="cap">在线 Agent</div><div class="val">${on}</div></div>
+    <div class="card"><div class="cap">服务器总数</div><div class="val">${S.servers.length}</div></div>
+    <div class="card"><div class="cap">任务总数</div><div class="val">${o.tasksTotal??0}</div></div>
+    <div class="card"><div class="cap">失败任务</div><div class="val" style="color:${o.tasksFailed?'var(--err)':'var(--ink)'}">${o.tasksFailed??0}</div></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3 class="sec">接入状态</h3>
+      <p class="hint">Agent 首次连接只需提供「注册密钥」，平台会自动生成 serverId 与专属密钥并持久化。ServerId 不需要人工填写。</p>
+      <label class="field">注册密钥</label>
+      <div class="row"><input id="enrollSecretView" value="${esc(S.settings.enrollSecret||'')}" readonly/>
+        <button class="btn sm" onclick="copyText(S.settings.enrollSecret||'')" style="flex:0 0 auto">复制</button></div>
+      <label class="field">Agent 中继地址</label>
+      <div class="row"><input value="ws://${esc(host)}/ws/agent" readonly/>
+        <button class="btn sm" onclick="copyText('ws://${esc(host)}/ws/agent')" style="flex:0 0 auto">复制</button></div>
+      <p class="hint" style="margin-top:10px">ClientId 必须先在本平台添加，AI 客户端才能通过鉴权。</p>
+    </div>
+    <div class="card">
+      <h3 class="sec">快速接入</h3>
+      <div class="code">1. Agent 配置：serverId 留空，agentSecret 填注册密钥
+2. 启动 Agent，平台自动生成 serverId
+3. 在「ClientId」页添加客户端
+4. AI 客户端使用 X-Client-Id + X-Client-Secret 调用 /mcp</div>
+      <div class="actions" style="margin-top:14px">
+        <button class="btn sm pri" onclick="accessPkg()">生成接入包</button>
+        <button class="btn sm" onclick="healthReport()">一键体检</button>
+        <button class="btn sm" onclick="settingsDlg()">接入设置</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 class="sec">最近在线的服务器</h3>
+    ${S.servers.length?`<table><thead><tr><th>名称</th><th>serverId</th><th>版本</th><th>状态</th></tr></thead><tbody>
+      ${S.servers.slice(0,5).map(s=>`<tr><td>${esc(s.name||'-')}</td><td class="mono">${esc(s.serverId)}</td>
+      <td>${esc(s.agentVersion||'-')}</td><td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span></td></tr>`).join('')}
+      </tbody></table>`:`<div class="empty"><b>还没有 Agent 接入</b>启动 Agent 并填写注册密钥后，这里会自动出现。</div>`}
+  </div>`;
+}
+function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('已复制'),()=>toast('复制失败',true));}
+/* ---------- 接入包 / 体检 ---------- */
+async function accessPkg(){
+  try{
+    const d=await api('/access-package');
+    modal(`<h3>接入包</h3><div class="dlg-sub">交给目标机安装时导入；含注册密钥，用完即弃</div>
+    <textarea id="pkgText" style="width:100%;height:250px;font:12px/1.6 Consolas;border:1px solid var(--line);border-radius:8px;padding:10px">${esc(JSON.stringify(d,null,2))}</textarea>
+    <div class="actions">
+      <button class="btn" onclick="copyText($('#pkgText').value)">复制</button>
+      <button class="btn" onclick="downloadPkg()">下载 relay-access.json</button>
+      <button class="btn pri" onclick="closeModal()">关闭</button></div>`);
+  }catch(e){toast(e.message,true);}
+}
+function downloadPkg(){
+  const blob=new Blob([$('#pkgText').value],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='relay-access.json';a.click();
+}
+async function healthReport(){
+  try{
+    const d=await api('/health-report');
+    const icon={ok:'✅',warn:'⚠️',error:'❌'};
+    const rows=(d.checks||[]).map(c=>`<tr><td style="white-space:nowrap">${icon[c.level]||''} ${esc(c.title)}</td>
+      <td>${esc(c.detail)}${c.fix?`<div class="hint">→ ${esc(c.fix)}</div>`:''}</td></tr>`).join('');
+    modal(`<h3>一键体检</h3><div class="dlg-sub">通过 ${d.ok}/${d.total} 项，${esc(d.generatedAt||'')}</div>
+      <table><thead><tr><th style="width:130px">项目</th><th>结果与建议</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="actions"><button class="btn pri" onclick="closeModal()">知道了</button></div>`);
+  }catch(e){toast(e.message,true);}
+}
+/* ---------- servers ---------- */
+function renderServers(){
+  const kw=($('#srvSearch')&&$('#srvSearch').value||'').toLowerCase();
+  const list=S.servers.filter(s=>!kw||JSON.stringify(s).toLowerCase().includes(kw));
+  $('#content').innerHTML=`
+  <div class="toolbar"><input id="srvSearch" placeholder="搜索名称 / serverId / 项目" style="width:280px" oninput="renderServers()"/>
+    <span class="hint">serverId 由平台自动生成，无需手工填写</span><div class="grow"></div>
+    <button class="btn sm" onclick="refreshCore().then(renderServers)">刷新</button>
+    <button class="btn sm" onclick="settingsDlg()">接入设置</button></div>
+  ${S.servers.length?`<table><thead><tr><th>名称</th><th>serverId</th><th>项目</th><th>版本</th><th>在线</th><th>启用</th><th>客户端密钥</th><th>操作</th></tr></thead><tbody>
+  ${list.map(s=>`<tr>
+    <td>${esc(s.name||'-')}</td>
+    <td class="mono">${esc(s.serverId)} <button class="btn sm ghost" onclick="copyText('${esc(s.serverId)}')">复制</button></td>
+    <td>${s.projectTag==='auto'?'<span class="badge auto">自动注册</span>':esc(s.projectTag||'-')}</td>
+    <td>${esc(s.agentVersion||'-')}</td>
+    <td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span></td>
+    <td><span class="badge ${s.enable?'on':'off'}">${s.enable?'启用':'停用'}</span></td>
+    <td class="mono">${esc((s.agentSecret||'').slice(0,10))}${s.agentSecret?'…':''}
+      <button class="btn sm ghost" onclick="copyText('${esc(s.agentSecret||'')}')">复制</button></td>
+    <td><button class="btn sm" onclick='serverDlg("${esc(s.serverId)}")'>编辑</button>
+      <button class="btn sm danger" onclick="delServer('${esc(s.serverId)}')">删除</button></td></tr>`).join('')}
+  </tbody></table>`:`<div class="empty"><b>暂无服务器</b>Agent 使用注册密钥首次连接后会自动生成 serverId。</div>`}`;
+}
+function serverDlg(id){const s=S.servers.find(x=>x.serverId===id)||{};
+  modal(`<h3>编辑服务器</h3><div class="dlg-sub mono">${esc(s.serverId)}</div>
+  <label class="field">名称</label><input id="f-name" value="${esc(s.name||'')}"/>
+  <label class="field">项目标签</label><input id="f-tag" value="${esc(s.projectTag||'')}" placeholder="例如 project-a"/>
+  <label class="field"><input type="checkbox" id="f-enable" ${s.enable?'checked':''}/> 启用该服务器</label>
+  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveServer('${esc(s.serverId)}')">保存</button></div>`);}
+async function saveServer(id){try{
+  await api('/servers/'+id,{method:'PUT',body:JSON.stringify({name:$('#f-name').value.trim(),projectTag:$('#f-tag').value.trim(),enable:$('#f-enable').checked})});
+  closeModal();toast('已保存');await refreshCore();render();}catch(e){toast(e.message,true);}}
+async function delServer(id){if(!confirm('删除服务器 '+id+' ？该操作不可恢复'))return;
+  try{await api('/servers/'+id,{method:'DELETE'});toast('已删除');await refreshCore();render();}catch(e){toast(e.message,true);}}
+/* ---------- clients ---------- */
+function renderClients(){
+  const kw=($('#cliSearch')&&$('#cliSearch').value||'').toLowerCase();
+  const list=S.clients.filter(c=>!kw||JSON.stringify(c).toLowerCase().includes(kw));
+  $('#content').innerHTML=`
+  <div class="toolbar"><input id="cliSearch" placeholder="搜索 ClientId / 名称" style="width:260px" oninput="renderClients()"/>
+    <div class="grow"></div><button class="btn pri" onclick="clientDlg()">新增 ClientId</button></div>
+  ${S.clients.length?`<table><thead><tr><th>ClientId</th><th>名称</th><th>启用</th><th>允许服务器</th><th>工具数</th><th>操作</th></tr></thead><tbody>
+  ${list.map(c=>`<tr><td class="mono">${esc(c.clientId)} <button class="btn sm ghost" onclick="copyText('${esc(c.clientId)}')">复制</button></td>
+    <td>${esc(c.name||'-')}</td><td><span class="badge ${c.enable?'on':'off'}">${c.enable?'启用':'停用'}</span></td>
+    <td class="mono">${(c.allowServerIds||[]).join(', ')||'-'}</td><td>${(c.allowTools||[]).length||'全部'}</td>
+    <td><button class="btn sm" onclick='clientDlg("${esc(c.clientId)}")'>编辑</button>
+      <button class="btn sm danger" onclick="delClient('${esc(c.clientId)}')">删除</button></td></tr>`).join('')}
+  </tbody></table>`:`<div class="empty"><b>还没有 ClientId</b>必须先添加客户端，AI 才能通过鉴权调用平台。<br/><br/>
+    <button class="btn pri" onclick="clientDlg()">立即添加</button></div>`}`;
+}
+function clientDlg(id){
+  const c=S.clients.find(x=>x.clientId===id)||{clientId:'',name:'',enable:true,allowServerIds:[],allowTools:[]};
+  const srvChecks=S.servers.map(s=>`<label><input type="checkbox" class="cl-srv" value="${esc(s.serverId)}" ${(c.allowServerIds||[]).includes(s.serverId)?'checked':''}/> ${esc(s.name||s.serverId)} <span class="hint">${esc(s.serverId)}</span></label>`).join('');
+  const toolChecks=S.tools.map(t=>`<label title="${esc(t.description)}"><input type="checkbox" class="cl-tool" value="${esc(t.name)}" ${(c.allowTools||[]).includes(t.name)?'checked':''}/> ${esc(t.name)}</label>`).join('');
+  modal(`<h3>${id?'编辑':'新增'} ClientId</h3><div class="dlg-sub">ClientId 留空时由平台自动生成；不勾选工具表示允许全部</div>
+  <label class="field">ClientId</label><input id="f-cid" value="${esc(c.clientId)}" ${id?'disabled':''} placeholder="留空自动生成"/>
+  <label class="field">名称 / 备注</label><input id="f-cname" value="${esc(c.name||'')}" placeholder="例如 张三-项目A"/>
+  <label class="field"><input type="checkbox" id="f-cenable" ${c.enable?'checked':''}/> 启用</label>
+  <label class="field">允许访问的服务器（不勾选=无权限）</label><div class="checks" id="cl-servers">${srvChecks||'<span class="hint">暂无服务器</span>'}</div>
+  <label class="field">允许调用的工具（不勾选=全部）</label><div class="checks" id="cl-tools">${toolChecks}</div>
+  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveClient('${esc(id||'')}')">保存</button></div>`);
+}
+async function saveClient(id){
+  const body={clientId:$('#f-cid').value.trim(),name:$('#f-cname').value.trim(),enable:$('#f-cenable').checked,
+    allowServerIds:[...document.querySelectorAll('.cl-srv:checked')].map(x=>x.value),
+    allowTools:[...document.querySelectorAll('.cl-tool:checked')].map(x=>x.value)};
+  try{
+    if(id)await api('/clients/'+id,{method:'PUT',body:JSON.stringify(body)});
+    else await api('/clients',{method:'POST',body:JSON.stringify(body)});
+    closeModal();toast('已保存');await refreshCore();render();
+  }catch(e){toast(e.message,true);}
+}
+async function delClient(id){if(!confirm('删除 ClientId '+id+' ？'))return;
+  try{await api('/clients/'+id,{method:'DELETE'});toast('已删除');await refreshCore();render();}catch(e){toast(e.message,true);}}
+/* ---------- tasks ---------- */
+function renderTasks(){
+  const st=($('#taskState')&&$('#taskState').value)||'';
+  const list=(S.tasks||[]).filter(t=>!st||t.status===st);
+  $('#content').innerHTML=`
+  <div class="toolbar"><select id="taskState" onchange="renderTasks()">
+      <option value="">全部状态</option><option value="running">运行中</option><option value="pending">排队中</option>
+      <option value="success">成功</option><option value="failed">失败</option><option value="killed">已终止</option></select>
+    <div class="grow"></div><button class="btn sm" onclick="refreshCore().then(renderTasks)">刷新</button></div>
+  ${list.length?`<table><thead><tr><th>任务</th><th>服务器</th><th>动作</th><th>状态</th><th>耗时</th><th>操作</th></tr></thead><tbody>
+  ${list.map(t=>`<tr><td class="mono">${esc(t.taskId.slice(0,8))}</td><td>${esc(t.serverId)}</td><td>${esc(t.action)}</td>
+    <td><span class="badge ${t.status==='success'?'on':t.status==='failed'?'fail':'run'}">${esc(t.status)}</span></td>
+    <td>${Math.max(0,Math.round((t.updatedAt-t.createdAt)*1000))}ms</td>
+    <td><button class="btn sm" onclick='taskDlg(${JSON.stringify(t.taskId)})'>详情</button>
+    ${(t.status==='running'||t.status==='pending')?`<button class="btn sm danger" onclick="killTask('${esc(t.taskId)}')">终止</button>`:''}</td></tr>`).join('')}
+  </tbody></table>`:`<div class="empty"><b>暂无任务</b>通过 MCP 调用工具后，这里会显示执行记录。</div>`}`;
+}
+function taskDlg(id){const t=S.tasks.find(x=>x.taskId===id)||{};
+  modal(`<h3>任务详情</h3><div class="dlg-sub mono">${esc(t.taskId||'')}</div>
+  <label class="field">服务器 / 动作 / 状态</label><div>${esc(t.serverId||'-')} · ${esc(t.action||'-')} · ${esc(t.status||'-')}</div>
+  <label class="field">输出</label><pre>${esc(t.stdout||'(无输出)')}</pre>
+  <label class="field">错误</label><pre>${esc(t.stderr||'(无)')}</pre>
+  <div class="actions"><button class="btn" onclick="closeModal()">关闭</button></div>`);}
+async function killTask(id){if(!confirm('终止任务 '+id+' ？'))return;
+  try{await api('/tasks/'+id+'/kill',{method:'POST'});toast('已终止');await refreshCore();render();}catch(e){toast(e.message,true);}}
+/* ---------- logs ---------- */
+function renderLogs(){
+  $('#content').innerHTML=`
+  <div class="toolbar">
+    <select id="logType" onchange="loadLogs()">
+      <option value="relay" ${S.logsType==='relay'?'selected':''}>运行日志</option>
+      <option value="audit" ${S.logsType==='audit'?'selected':''}>审计日志</option>
+      <option value="security" ${S.logsType==='security'?'selected':''}>安全日志</option></select>
+    <input id="logLines" value="200" style="width:90px"/>
+    <input id="logKw" placeholder="关键字过滤" style="width:220px" oninput="filterLog()"/>
+    <div class="grow"></div>
+    <button class="btn sm" onclick="loadLogs()">刷新</button>
+    <button class="btn sm" onclick="exportLogs()">导出</button>
+  </div>
+  <pre id="logBody">加载中…</pre>`;
+  loadLogs();
+}
+async function loadLogs(){
+  try{const d=await api('/logs?type='+$('#logType').value+'&lines='+($('#logLines').value||200));
+    $('#logBody').dataset.raw=d.content||'';filterLog();}catch(e){$('#logBody').textContent=e.message;}
+}
+function filterLog(){
+  const raw=$('#logBody').dataset.raw||'';const kw=$('#logKw').value.toLowerCase();
+  $('#logBody').textContent=kw?raw.split('\n').filter(l=>l.toLowerCase().includes(kw)).join('\n'):raw;
+}
+function exportLogs(){const blob=new Blob([$('#logBody').textContent],{type:'text/plain'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=$('#logType').value+'.log';a.click();toast('已导出');}
+/* ---------- backups ---------- */
+function renderBackups(){
+  $('#content').innerHTML=`<div class="toolbar"><span class="hint">配置变更自动备份，保留最近 20 份</span><div class="grow"></div>
+    <button class="btn sm" onclick="renderBackups()">刷新</button></div><div id="bkBody">加载中…</div>`;
+  api('/backups').then(d=>{
+    const items=d.items||[];
+    $('#bkBody').innerHTML=items.length?`<table><thead><tr><th>备份文件</th><th>操作</th></tr></thead><tbody>
+      ${items.map(n=>`<tr><td class="mono">${esc(n)}</td><td><button class="btn sm danger" onclick="restoreBk('${esc(n)}')">回滚</button></td></tr>`).join('')}
+      </tbody></table>`:`<div class="empty"><b>暂无备份</b>修改服务器或 ClientId 后会自动生成。</div>`;
+  }).catch(e=>{$('#bkBody').textContent=e.message});
+}
+async function restoreBk(n){if(!confirm('用 '+n+' 回滚配置？当前配置会被覆盖'))return;
+  try{await api('/backups/'+n+'/restore',{method:'POST'});toast('已回滚');await loadAll();render();}catch(e){toast(e.message,true);}}
+/* ---------- settings ---------- */
+function settingsDlg(){
+  const s=S.settings;
+  modal(`<h3>接入设置</h3><div class="dlg-sub">修改后立即生效，Agent 重连时使用新配置</div>
+  <label class="field"><input type="checkbox" id="f-enroll" ${s.enrollEnabled?'checked':''}/> 允许 Agent 自动注册</label>
+  <label class="field">注册密钥</label><input id="f-enroll-secret" value="${esc(s.enrollSecret||'')}"/>
+  <label class="field">同步等待秒数</label><input id="f-sync" type="number" value="${s.syncWaitSeconds||20}"/>
+  <label class="field">IP 白名单（逗号分隔，留空=不限制）</label><input id="f-ip" value="${esc((s.ipAllow||[]).join(','))}" placeholder="1.2.3.4"/>
+  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveSettings()">保存</button></div>`);
+}
+async function saveSettings(){
+  try{
+    await api('/settings',{method:'PUT',body:JSON.stringify({
+      enrollEnabled:$('#f-enroll').checked,
+      enrollSecret:$('#f-enroll-secret').value.trim(),
+      syncWaitSeconds:parseInt($('#f-sync').value||'20',10),
+      ipAllow:$('#f-ip').value.split(',').map(x=>x.trim()).filter(Boolean)})});
+    closeModal();toast('设置已保存');await loadAll();render();
+  }catch(e){toast(e.message,true);}
+}
+if(tok())enter();
+</script>
+</body>
+</html>
