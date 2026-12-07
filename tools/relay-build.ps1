@@ -201,8 +201,11 @@ function Invoke-Build($manifest, [string]$only) {
             }
         }
 
+        # 启动/重启等入口脚本放到包内 bin\（和 exe 同级）
+        $binDir = Join-Path $pkgDir "bin"
+        New-Item -ItemType Directory -Force -Path $binDir | Out-Null
         Get-ChildItem -LiteralPath (Join-Path $SrcRoot $cfg.bats) -Filter *.bat -File |
-            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pkgDir $_.Name) -Force }
+            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $binDir $_.Name) -Force }
 
         Copy-Item -LiteralPath (Join-Path $SrcRoot $cfg.readme) -Destination (Join-Path $pkgDir "先看我.md") -Force
 

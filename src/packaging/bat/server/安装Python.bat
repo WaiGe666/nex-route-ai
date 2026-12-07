@@ -1,7 +1,7 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if not exist ".temp" mkdir ".temp"
-set "SETUP=%~dp0.temp\python-3.12.10-amd64.exe"
+set "SETUP=%~dp0..\.temp\python-3.12.10-amd64.exe"
 echo Downloading Python 3.12.10 ...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest 'https://registry.npmmirror.com/-/binary/python/3.12.10/python-3.12.10-amd64.exe' -OutFile '%SETUP%' -UseBasicParsing"
 if errorlevel 1 (echo [FAIL] download failed & pause & exit /b 1)
