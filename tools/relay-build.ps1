@@ -156,10 +156,27 @@ function Invoke-Build($manifest, [string]$only) {
         }
         New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
 
+        $isExe = [bool]$cfg.exeOnly
+        if ($isExe) {
+            $exeSrc = Join-Path (Join-Path $DistRoot "exe") ([IO.Path]::GetFileNameWithoutExtension($cfg.exe))
+            if (-not (Test-Path $exeSrc)) { throw "exe not built: $exeSrc (run: .\tools\relay-build.ps1 exe)" }
+            Copy-TreeFiltered $exeSrc $pkgDir
+            # exe-only 包不带 Python 依赖和运行时目录（安装时生成）
+            foreach ($rt in @(".deps", "relay_server", "relay_agent", "logs", "tmp")) {
+                $d = Join-Path $pkgDir $rt
+                if (Test-Path $d) {
+                    # 依赖目录可能带特殊 ACL，Remove-Item 会失败，rd 更可靠
+                    & cmd /c rd /s /q "`"$d`"" 2>&1 | Out-Null
+                }
+            }
+        }
+
         foreach ($item in $cfg.include) {
             $from = if ($item -is [string]) { $item } else { $item.from }
             $to = if ($item -is [string]) { "" } else { $item.to }
             if (-not $to) { $to = $from }
+            # exe-only 包只带 packaging（脚本/配置模板），不带 Python 源码
+            if ($isExe -and $from -notlike "packaging/*") { continue }
             $src = Join-Path $SrcRoot $from
             $dst = Join-Path $pkgDir $to
             if (Test-Path -LiteralPath $src -PathType Container) {
@@ -171,11 +188,13 @@ function Invoke-Build($manifest, [string]$only) {
             }
         }
 
-        foreach ($item in $cfg.extra) {
-            $src = Join-Path $SrcRoot $item.from
-            $dst = Join-Path $pkgDir $item.to
-            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
-            Copy-Item -LiteralPath $src -Destination $dst -Force
+        if (-not $isExe) {
+            foreach ($item in $cfg.extra) {
+                $src = Join-Path $SrcRoot $item.from
+                $dst = Join-Path $pkgDir $item.to
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
+                Copy-Item -LiteralPath $src -Destination $dst -Force
+            }
         }
 
         Get-ChildItem -LiteralPath (Join-Path $SrcRoot $cfg.bats) -Filter *.bat -File |

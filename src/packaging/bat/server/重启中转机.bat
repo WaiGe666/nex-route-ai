@@ -1,28 +1,25 @@
 @echo off
 cd /d "%~dp0"
-set "TEMP=%~dp0.temp"
-if not exist "%TEMP%" mkdir "%TEMP%"
-echo [1/3] stopping old relay on port 10100 ...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=Get-NetTCPConnection -LocalPort 10100 -State Listen -ErrorAction SilentlyContinue; if($c){ Stop-Process -Id ($c.OwningProcess | Select-Object -First 1) -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }"
-echo [2/3] starting relay ...
-start "Relay" /min python "%~dp0scripts\run_server.py"
-echo [3/3] waiting for relay to answer ...
+echo [1/3] stopping RelayServer ...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Process RelayServer -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2"
+echo [2/3] starting RelayServer ...
+start "" "%~dp0RelayServer.exe"
+echo [3/3] waiting for port 10100 ...
 set /a tries=0
-:waitrelay
+:wait
 timeout /t 2 >nul
 powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Get-NetTCPConnection -LocalPort 10100 -State Listen -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
-if %errorlevel%==0 goto relay_ok
+if %errorlevel%==0 goto ok
 set /a tries+=1
-if %tries% geq 15 goto relay_fail
-goto waitrelay
-:relay_ok
+if %tries% geq 15 goto fail
+goto wait
+:ok
 echo.
 echo [OK] relay is running.
 echo      panel: http://127.0.0.1:10100/admin/
-goto relay_end
-:relay_fail
+goto end
+:fail
 echo.
-echo [FAIL] relay did not answer on port 10100 after 30s.
-echo        check the Relay window for errors.
-:relay_end
+echo [FAIL] relay did not listen on 10100 after 30s.
+:end
 pause

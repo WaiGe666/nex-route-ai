@@ -14,14 +14,10 @@
       "port": 10100,
       "entry": "scripts/run_server.py",
       "exe": "RelayServer.exe",
+      "exeOnly": true,
       "include": [
-        "relay_server",
-        "shared",
-        "scripts/run_server.py",
-        "scripts/set_admin_password.py",
-        "packaging/install-relay.ps1",
+        "packaging/install-exe.ps1",
         "packaging/uninstall.ps1",
-        "packaging/copy_tree.py",
         "packaging/gui/common.ps1",
         "packaging/gui/run-installer.ps1",
         "packaging/gui/relay-setup.ps1"
@@ -39,13 +35,10 @@
       "port": 10101,
       "entry": "scripts/run_agent.py",
       "exe": "RelayAgent.exe",
+      "exeOnly": true,
       "include": [
-        "relay_agent",
-        "shared",
-        "scripts/run_agent.py",
-        "packaging/install-agent.ps1",
+        "packaging/install-exe.ps1",
         "packaging/uninstall.ps1",
-        "packaging/copy_tree.py",
         "packaging/gui/common.ps1",
         "packaging/gui/run-installer.ps1",
         "packaging/gui/agent-setup.ps1"
