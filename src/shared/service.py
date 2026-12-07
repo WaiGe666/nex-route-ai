@@ -58,6 +58,11 @@ def _run_winsw(*args: str, timeout: int = 45) -> int:
             timeout=timeout,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
+        _log(
+            f"WinSW {' '.join(args)} -> rc={proc.returncode}"
+            f" | stdout={proc.stdout.strip()[:500]!r}"
+            f" | stderr={proc.stderr.strip()[:500]!r}"
+        )
         return proc.returncode
     except subprocess.TimeoutExpired as exc:
         _log(f"WinSW {' '.join(args)} timed out after {timeout}s")
@@ -83,6 +88,7 @@ def _delete_service_sc(name: str) -> None:
 
 
 def _write_service_xml(name: str, exe_name: str) -> Path:
+    """WinSW 只认 exe 同名的配置（WinSW.exe -> WinSW.xml），所以固定写 WinSW.xml。"""
     xml = f"""<service>
   <id>{name}</id>
   <name>{name}</name>
@@ -96,7 +102,7 @@ def _write_service_xml(name: str, exe_name: str) -> Path:
   <onfailure action="restart" delay="10 sec"/>
 </service>
 """
-    path = app_root() / f"{name}.xml"
+    path = app_root() / "WinSW.xml"
     path.write_text(xml, encoding="utf-8")
     return path
 
@@ -107,12 +113,12 @@ def install_service(name: str, exe_name: str) -> None:
     log(f"service xml: {xml}")
     _delete_service_sc(name)
     log("old service removed (if any), installing")
-    rc = _run_winsw("install", str(xml))
+    rc = _run_winsw("install")
     log(f"install rc={rc}")
     if rc != 0:
         raise RuntimeError(f"WinSW install failed (rc={rc})")
     time.sleep(1)
-    rc = _run_winsw("start", str(xml))
+    rc = _run_winsw("start")
     log(f"start rc={rc}")
     if rc != 0:
         raise RuntimeError(f"WinSW start failed (rc={rc})")
