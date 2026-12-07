@@ -189,18 +189,40 @@ Write-Utf8 (Join-Path $installDir "pythonpath.txt") ""
 
 # ---------- 3. 停旧实例 ----------
 Write-Step "3/6 stopping old instance"
+# 顺序很重要：先停服务（WinSW 会自动拉起被杀的进程），再删计划任务，最后杀残留进程
+
+# 3.1 旧 Windows 服务（WinSW 托管）
+$svc = Get-Service $serviceName -ErrorAction SilentlyContinue
+if ($svc) {
+    Write-Warn "stopping old service $serviceName"
+    Stop-Service $serviceName -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    sc.exe delete $serviceName 2>&1 | Out-Null
+    Start-Sleep -Seconds 1
+}
+# 兼容旧版本服务名
+foreach ($legacy in @("TIS_Relay", "TIS_RelayAgent")) {
+    $lsvc = Get-Service $legacy -ErrorAction SilentlyContinue
+    if ($lsvc) {
+        Write-Warn "stopping legacy service $legacy"
+        Stop-Service $legacy -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        sc.exe delete $legacy 2>&1 | Out-Null
+    }
+}
+
+# 3.2 计划任务（新名 + 旧名）
+Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+foreach ($legacyTask in @("TIS_Relay", "TIS_RelayAgent")) {
+    Unregister-ScheduledTask -TaskName $legacyTask -Confirm:$false -ErrorAction SilentlyContinue
+}
+
+# 3.3 端口占用进程（旧目录启动的实例）
 $owner = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($owner) {
     Write-Warn "port $Port in use by pid $($owner.OwningProcess); stopping"
     Stop-Process -Id $owner.OwningProcess -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
-}
-# 同名计划任务/服务先清理
-Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-Get-Service $serviceName -ErrorAction SilentlyContinue | ForEach-Object {
-    Stop-Service $serviceName -Force -ErrorAction SilentlyContinue
-    sc.exe delete $serviceName | Out-Null
-    Start-Sleep -Seconds 1
 }
 
 # ---------- 4. 注册 ----------

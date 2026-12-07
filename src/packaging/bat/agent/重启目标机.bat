@@ -1,5 +1,11 @@
 @echo off
 cd /d "%~dp0"
+sc query RelayExecAgent >nul 2>&1
+if %errorlevel%==0 (
+  echo Service mode detected: restarting Windows service (needs admin)...
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-Command','Restart-Service RelayExecAgent -Force; Get-Service RelayExecAgent | Select-Object Name,Status'"
+  goto end
+)
 echo [1/3] stopping RelayAgent ...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Process RelayAgent -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2"
 echo [2/3] starting RelayAgent ...
