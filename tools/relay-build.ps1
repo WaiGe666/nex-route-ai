@@ -7,14 +7,15 @@ RelayExec 构建脚本（阶段 1：源码 -> 三个发布包目录）
   .\tools\relay-build.ps1 build                 产出到 dist\RelayExec-*
   .\tools\relay-build.ps1 build -Version 1.2.0  指定版本
   .\tools\relay-build.ps1 pack                  把 dist\ 压成 zip（带版本号和 SHA256）
+  .\tools\relay-build.ps1 exe                   用 PyInstaller 打 Server/Agent exe
   .\tools\relay-build.ps1 release                check + build + pack 全流程
   .\tools\relay-build.ps1 clean                 清空 dist\ 和 build\tmp\
 
-后续阶段会补：exe（PyInstaller）。
+前置：exe 需要 pyinstaller（装在 .build-tools）和包内 .deps。
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("check", "build", "pack", "release", "clean")]
+    [ValidateSet("check", "build", "pack", "exe", "release", "clean")]
     [string]$Command = "build",
 
     [string]$Version = "",
@@ -286,6 +287,48 @@ function Invoke-Pack($manifest, [string]$only) {
     Write-Ok "checksums: $sumFile"
 }
 
+function Invoke-Exe($manifest, [string]$only) {
+    $pyi = Join-Path $RepoRoot ".build-tools"
+    if (-not (Test-Path (Join-Path $pyi "PyInstaller"))) {
+        throw "pyinstaller not found in .build-tools; run: pip install --target .build-tools pyinstaller"
+    }
+    $exeOut = Join-Path $DistRoot "exe"
+    New-Item -ItemType Directory -Force -Path $exeOut | Out-Null
+    $oldPath = $env:PYTHONPATH
+    $oldTemp = $env:TEMP
+    $env:TEMP = Join-Path $TmpRoot "pyi-temp"
+    New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+    $env:TMP = $env:TEMP
+    try {
+        foreach ($prop in $manifest.platforms.PSObject.Properties) {
+            $name = $prop.Name
+            $cfg = $prop.Value
+            if ($only -ne "all" -and $only -ne $name) { continue }
+            if (-not $cfg.exe) { Write-Warn "$name has no exe target; skipped"; continue }
+
+            $spec = Join-Path $RepoRoot "build\relay-$name.spec"
+            if (-not (Test-Path $spec)) { throw "missing spec: $spec" }
+            $deps = Join-Path $DistRoot $cfg.package
+            $deps = Join-Path $deps ".deps"
+            if (-not (Test-Path $deps)) { throw "missing deps: $deps (run install first)" }
+
+            Write-Step "exe: $($cfg.exe) (onedir)"
+            $env:PYTHONPATH = "$pyi;$deps"
+            & python -m PyInstaller --noconfirm --clean --distpath $exeOut --workpath (Join-Path $TmpRoot "pyinstaller") $spec
+            if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed for $name" }
+            $size = (Get-ChildItem (Join-Path $exeOut ([IO.Path]::GetFileNameWithoutExtension($cfg.exe))) -Recurse -File |
+                    Measure-Object Length -Sum).Sum
+            Write-Ok ("{0,-16} {1,9:N0} bytes" -f $cfg.exe, $size)
+        }
+    }
+    finally {
+        $env:PYTHONPATH = $oldPath
+        $env:TEMP = $oldTemp
+        $env:TMP = $oldTemp
+        $global:LASTEXITCODE = 0
+    }
+}
+
 function Invoke-Release($manifest, [string]$only) {
     $started = Get-Date
     Invoke-Build $manifest $only
@@ -302,6 +345,7 @@ switch ($Command) {
     "check" { Invoke-Check $manifest $Platform }
     "build" { Invoke-Build $manifest $Platform }
     "pack" { Invoke-Pack $manifest $Platform }
+    "exe" { Invoke-Exe $manifest $Platform }
     "release" { Invoke-Release $manifest $Platform }
     "clean" { Invoke-Clean }
 }

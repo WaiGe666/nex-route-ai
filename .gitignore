@@ -2,6 +2,9 @@
 dist/
 build/tmp/
 
+# 构建工具
+.build-tools/
+
 # 临时/调试
 .tmp/
 *.log

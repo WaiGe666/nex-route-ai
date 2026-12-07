@@ -2,14 +2,14 @@ import json
 import sys
 from pathlib import Path
 
+from shared.paths import app_root
 from shared.protocol.config_models import AgentConfig
 from shared.protocol.errors import ErrorCode, RelayError
 
 
 def _base_dir() -> Path:
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parents[1]
+    """Agent 的运行目录：<程序根>/relay_agent（源码与 exe 一致）。"""
+    return app_root() / "relay_agent"
 
 
 CONFIG_DIR = _base_dir() / "config"

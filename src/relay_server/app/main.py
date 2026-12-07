@@ -12,7 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from relay_server.app.api import admin, health, mcp, transfer
 from relay_server.app.context import AppContext
 from relay_server.app.ws.hub import AgentConn
-from relay_server.config.loader import LOG_DIR, PKG_DIR, save_servers
+from relay_server.config.loader import LOG_DIR, save_servers
+from shared.paths import resource_path
 from shared.protocol.messages import AgentAuth, AgentMessage
 
 (LOG_DIR / "relay").mkdir(parents=True, exist_ok=True)
@@ -140,6 +141,6 @@ async def ws_agent(websocket: WebSocket) -> None:
             ctx.audit.security(event="agent_disconnect", serverId=conn.server_id)
 
 
-_web = PKG_DIR / "web"
+_web = resource_path("relay_server/web")
 if _web.exists():
     app.mount("/admin", StaticFiles(directory=str(_web), html=True), name="admin")
