@@ -161,8 +161,11 @@ function Invoke-Build($manifest, [string]$only) {
             $exeSrc = Join-Path (Join-Path $DistRoot "exe") ([IO.Path]::GetFileNameWithoutExtension($cfg.exe))
             if (-not (Test-Path $exeSrc)) { throw "exe not built: $exeSrc (run: .\tools\relay-build.ps1 exe)" }
             Copy-TreeFiltered $exeSrc $pkgDir
-            # exe-only 包不带 Python 依赖和运行时目录（安装时生成）
-            foreach ($rt in @(".deps", "relay_server", "relay_agent", "logs", "tmp")) {
+            # 可选：WinSW 存在时随包发放，安装脚本 -Mode service 会用到
+            $winsw = Join-Path $RepoRoot "build\assets\WinSW.exe"
+            if (Test-Path $winsw) { Copy-Item -LiteralPath $winsw -Destination (Join-Path $pkgDir "WinSW.exe") -Force }
+            # exe-only 包不带运行时目录（安装时生成）；.deps 保留给 exe 构建用，打包时排除
+            foreach ($rt in @("relay_server", "relay_agent", "logs", "tmp")) {
                 $d = Join-Path $pkgDir $rt
                 if (Test-Path $d) {
                     # 依赖目录可能带特殊 ACL，Remove-Item 会失败，rd 更可靠

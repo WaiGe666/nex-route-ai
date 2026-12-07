@@ -23,15 +23,6 @@ def setup_logging() -> None:
     )
 
 
-def _serve_local(rt: Runtime) -> None:
-    uvicorn.run(
-        create_app(rt),
-        host=rt.config.localApiHost,
-        port=rt.config.localApiPort,
-        log_level="warning",
-    )
-
-
 def _start_chrome() -> None:
     try:
         ok = ensure_chrome()
@@ -42,10 +33,32 @@ def _start_chrome() -> None:
 
 async def _run() -> None:
     rt = Runtime()
-    threading.Thread(target=_serve_local, args=(rt,), daemon=True).start()
     threading.Thread(target=_start_chrome, daemon=True).start()
+
+    # local api 和 WebSocket 客户端跑在同一个事件循环里：
+    # 避免 uvicorn 在子线程 + PyInstaller 组合下静默启动失败（exe 模式曾出现 10101 不监听）
+    config = uvicorn.Config(
+        create_app(rt),
+        host=rt.config.localApiHost,
+        port=rt.config.localApiPort,
+        log_level="warning",
+        install_signal_handlers=False,
+    )
+    server = uvicorn.Server(config)
+    server_task = asyncio.create_task(server.serve())
+    server_task.add_done_callback(
+        lambda t: logger.warning("local api stopped: %s", t.exception() if not t.cancelled() else "cancelled")
+    )
     logger.info("local api on %s:%s", rt.config.localApiHost, rt.config.localApiPort)
-    await AgentClient(rt).run_forever()
+
+    try:
+        await AgentClient(rt).run_forever()
+    finally:
+        server.should_exit = True
+        try:
+            await asyncio.wait_for(server_task, timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def main() -> None:

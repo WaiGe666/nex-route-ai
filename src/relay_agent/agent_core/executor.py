@@ -31,10 +31,21 @@ def _clean_stderr(raw: bytes) -> str:
 
 
 def _resolve_python(python_path: str) -> str:
-    """优先用配置的解释器；不存在时回退到 PATH 上的 python，最后用当前解释器。"""
+    """优先用配置的解释器；不存在时回退到 PATH 上的 python。
+
+    exe 模式下没有可用的 Python 时明确报错，避免把 RelayAgent.exe 当成解释器。
+    """
     if python_path and os.path.exists(python_path):
         return python_path
-    return shutil.which("python") or sys.executable
+    found = shutil.which("python")
+    if found:
+        return found
+    if getattr(sys, "frozen", False):
+        raise RelayError(
+            ErrorCode.E_TOOL_DENIED,
+            "exec_python unavailable: no Python installed on this machine (exe mode)",
+        )
+    return sys.executable
 
 
 class PathGuard:
