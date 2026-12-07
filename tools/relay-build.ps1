@@ -6,13 +6,15 @@ RelayExec 构建脚本（阶段 1：源码 -> 三个发布包目录）
   .\tools\relay-build.ps1 check                 只校验，不产出
   .\tools\relay-build.ps1 build                 产出到 dist\RelayExec-*
   .\tools\relay-build.ps1 build -Version 1.2.0  指定版本
+  .\tools\relay-build.ps1 pack                  把 dist\ 压成 zip（带版本号和 SHA256）
+  .\tools\relay-build.ps1 release                check + build + pack 全流程
   .\tools\relay-build.ps1 clean                 清空 dist\ 和 build\tmp\
 
-后续阶段会补：exe（PyInstaller）、pack（zip）、release（全流程）。
+后续阶段会补：exe（PyInstaller）。
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("check", "build", "clean")]
+    [ValidateSet("check", "build", "pack", "release", "clean")]
     [string]$Command = "build",
 
     [string]$Version = "",
@@ -143,10 +145,13 @@ function Invoke-Build($manifest, [string]$only) {
 
         $pkgDir = Join-Path $DistRoot $cfg.package
         if (Test-Path $pkgDir) {
-            # 保留 .deps（依赖缓存），其余清空，避免旧文件残留
+            # 保留 .deps（依赖缓存），其余清空；占用中的文件（如 chrome-profile）跳过并警告，不中断构建
             Get-ChildItem -LiteralPath $pkgDir -Force |
                 Where-Object { $_.Name -ne ".deps" } |
-                ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+                ForEach-Object {
+                    try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop }
+                    catch { Write-Warn "cannot remove (in use, skipped): $($_.Name)" }
+                }
         }
         New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
 
@@ -179,8 +184,9 @@ function Invoke-Build($manifest, [string]$only) {
 
         Set-Content -LiteralPath (Join-Path $pkgDir "version.txt") -Value "$($cfg.package) $ver" -Encoding ASCII
 
-        # 统计与哈希只看包内声明文件，跳过 .deps 依赖缓存和 __pycache__
-        $top = @(Get-ChildItem -LiteralPath $pkgDir -Force | Where-Object { $_.Name -ne ".deps" })
+        # 统计与哈希只看包内声明文件，跳过 .deps 和运行时目录
+        $excludeTop = @(".deps", "chrome-profile", "logs", "tmp", "data")
+        $top = @(Get-ChildItem -LiteralPath $pkgDir -Force | Where-Object { $excludeTop -notcontains $_.Name })
         $files = @($top | ForEach-Object {
                 if ($_.PSIsContainer) { Get-ChildItem -LiteralPath $_.FullName -Recurse -File }
                 else { $_ }
@@ -215,9 +221,87 @@ function Invoke-Clean {
     Write-Ok "done"
 }
 
+function Get-PackageFiles([string]$PackageDir) {
+    $excludeDirs = @(".deps", "__pycache__", "logs", "tmp", "data", "chrome-profile")
+    $excludeFiles = @("agent_config.json")
+    $items = @(Get-ChildItem -LiteralPath $PackageDir -Recurse -File)
+    return @($items | Where-Object {
+            $rel = $_.FullName.Substring($PackageDir.Length + 1)
+            $parts = $rel -split '\\'
+            $skip = $false
+            if ($parts.Count -gt 1) {
+                for ($i = 0; $i -lt $parts.Count - 1; $i++) {
+                    if ($excludeDirs -contains $parts[$i]) { $skip = $true; break }
+                }
+            }
+            if (-not $skip -and ($excludeFiles -contains $_.Name)) { $skip = $true }
+            if (-not $skip -and $_.Extension -eq ".pyc") { $skip = $true }
+            -not $skip
+        })
+}
+
+function Invoke-Pack($manifest, [string]$only) {
+    $ver = Get-BuildVersion $manifest
+    $outDir = Join-Path $DistRoot "release"
+    New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    Write-Step "pack (version $ver)"
+    $sums = @()
+    foreach ($prop in $manifest.platforms.PSObject.Properties) {
+        $name = $prop.Name
+        $cfg = $prop.Value
+        if ($only -ne "all" -and $only -ne $name) { continue }
+
+        $pkgDir = Join-Path $DistRoot $cfg.package
+        if (-not (Test-Path $pkgDir)) { throw "not built: $pkgDir (run build first)" }
+        $files = @(Get-PackageFiles $pkgDir)
+        if ($files.Count -eq 0) { throw "no files to pack: $pkgDir" }
+
+        $zipName = "$($cfg.package)-$ver.zip"
+        $zipPath = Join-Path $outDir $zipName
+        if (Test-Path $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+
+        $zip = [System.IO.Compression.ZipFile]::Open($zipPath, "Create")
+        try {
+            foreach ($f in $files) {
+                $rel = $f.FullName.Substring($pkgDir.Length + 1).Replace("\", "/")
+                $entry = $zip.CreateEntry("$($cfg.package)/$rel", [System.IO.Compression.CompressionLevel]::Optimal)
+                $entryStream = $entry.Open()
+                $fileStream = [System.IO.File]::OpenRead($f.FullName)
+                try { $fileStream.CopyTo($entryStream) }
+                finally { $fileStream.Dispose(); $entryStream.Dispose() }
+            }
+        }
+        finally { $zip.Dispose() }
+
+        $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $zipSize = (Get-Item $zipPath).Length
+        $sums += "$zipHash  $zipName"
+        Write-Ok ("{0,-34} {1,4} files  {2,9:N0} bytes" -f $zipName, $files.Count, $zipSize)
+    }
+
+    $sumFile = Join-Path $outDir "SHA256SUMS.txt"
+    $sums | Set-Content -LiteralPath $sumFile -Encoding ASCII
+    Write-Ok "checksums: $sumFile"
+}
+
+function Invoke-Release($manifest, [string]$only) {
+    $started = Get-Date
+    Invoke-Build $manifest $only
+    Invoke-Pack $manifest $only
+    $span = [int]((Get-Date) - $started).TotalSeconds
+    Write-Step "release finished in ${span}s"
+    Get-ChildItem (Join-Path $DistRoot "release") -Filter *.zip | ForEach-Object {
+        Write-Host ("   {0,-34} {1,9:N0} bytes" -f $_.Name, $_.Length)
+    }
+}
+
 $manifest = Get-Manifest
 switch ($Command) {
     "check" { Invoke-Check $manifest $Platform }
     "build" { Invoke-Build $manifest $Platform }
+    "pack" { Invoke-Pack $manifest $Platform }
+    "release" { Invoke-Release $manifest $Platform }
     "clean" { Invoke-Clean }
 }
