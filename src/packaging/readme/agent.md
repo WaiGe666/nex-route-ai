@@ -1,37 +1,36 @@
 # 目标机安装包（Agent）
 
-RelayExec v1.1.0 · 自带运行时，**不需要装 Python**
-
-这个包装在**要被执行命令的那台 Windows** 上。它只往外连中转机，不需要开放任何入站端口。
+RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 bat 脚本
 
 ## 首次安装
-1. 打开 **`bin`** 文件夹，双击 **安装目标机.bat**，UAC 点"是"。
-2. 按提示填：
-   - 中继地址：`ws://<中转机公网IP>:10100/ws/agent`
-   - 注册密钥：中继面板「生成接入包」里的 `enrollSecret`
-   - 允许操作的目录：例如 `D:\TIS,D:\Relay`
-3. 等日志出现 `install finished`。
+1. 在中转机面板点 **生成接入包**，把内容保存为 **`relay-access.json`**。
+2. 把 `relay-access.json` 放到解压目录（和 `RelayAgent.exe` 同级）。
+3. 双击 **`RelayAgent.exe`**，UAC 点"是"。
+4. 自动完成：读取接入包 → 生成配置 → 注册 Windows 服务 `RelayExecAgent` → 启动。
 
-回中继面板「服务器」页，应该看到这台机器**在线**。
+回中转机面板「服务器」页，应该看到这台机器**在线**。
 
-## 以后每次开机
-1. 先确认中转机已经启动。
-2. 双击 **重启目标机.bat**，回面板看服务器在线。
+## 以后
+- **双击 `RelayAgent.exe`**：服务在跑就保持，没跑就启动。
+- 卸载服务：管理员命令行
 
-## Chrome 控制（自动）
-- 安装时、以及每次启动 Agent 时，会自动检查 9222；没开就用 `chrome-profile`（在安装目录内）拉起 Chrome。
-- 第一次需要登录要用的网站（之后记住登录态）。
-- 手动重开：双击 **启动Chrome调试.bat**。
+  ```
+  RelayAgent.exe --uninstall
+  ```
 
-## 开机自启
-默认注册计划任务 `RelayExecAgent`：开机运行，会顺带拉起 Chrome 调试。
-取消：双击 **取消开机自启.bat**。
+- 前台调试：`RelayAgent.exe --run`
 
-## 服务模式（可选，需要 WinSW）
-把 `WinSW.exe` 放到本目录，管理员执行：
+## 服务
+- 服务名：`RelayExecAgent`
+- 开机自启：Automatic
+- 崩溃后 10 秒自动重启
+- 日志：`logs\`、`relay_agent\logs\agent.log`
 
-```
-powershell -ExecutionPolicy Bypass -File packaging\install-exe.ps1 -Platform agent -Mode service
-```
+## Chrome 控制
+- 首次安装、以及每次启动时，会自动检查 9222；没开就用 `chrome-profile`（在安装目录内）拉起 Chrome。
+- 第一次需要在这个 Chrome 窗口里登录要用的网站（之后记住登录态）。
 
-> "允许操作的目录"就是 AI 能碰的范围，尽量写具体（例如 `D:\TIS,D:\Relay`），不要写 `D:\` 整盘。
+## 配置
+- `relay_agent\config\agent_config.json`：中继地址、密钥、允许目录、开关
+
+> "允许操作的目录"默认 `D:\TIS,D:\Relay`，可在 `agent_config.json` 的 `pathAllow` 里改，尽量写具体，不要整盘。

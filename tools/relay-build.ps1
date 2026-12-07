@@ -76,10 +76,12 @@ function Test-Platform($manifest, [string]$Name, $cfg) {
         if (-not (Test-Path -LiteralPath $p)) { $errors += "missing extra source: $($item.from)" }
     }
     $batDir = Join-Path $SrcRoot $cfg.bats
-    if (-not (Test-Path -LiteralPath $batDir)) { $errors += "missing bats dir: $($cfg.bats)" }
-    else {
-        $bats = @(Get-ChildItem -LiteralPath $batDir -Filter *.bat -File)
-        if ($bats.Count -eq 0) { $errors += "no .bat files in: $($cfg.bats)" }
+    if ($cfg.bats) {
+        if (-not (Test-Path -LiteralPath $batDir)) { $errors += "missing bats dir: $($cfg.bats)" }
+        else {
+            $bats = @(Get-ChildItem -LiteralPath $batDir -Filter *.bat -File)
+            if ($bats.Count -eq 0) { $errors += "no .bat files in: $($cfg.bats)" }
+        }
     }
     $readme = Join-Path $SrcRoot $cfg.readme
     if (-not (Test-Path -LiteralPath $readme)) { $errors += "missing readme: $($cfg.readme)" }
@@ -201,11 +203,13 @@ function Invoke-Build($manifest, [string]$only) {
             }
         }
 
-        # 启动/重启等入口脚本放到包内 bin\（和 exe 同级）
-        $binDir = Join-Path $pkgDir "bin"
-        New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-        Get-ChildItem -LiteralPath (Join-Path $SrcRoot $cfg.bats) -Filter *.bat -File |
-            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $binDir $_.Name) -Force }
+        # 启动/重启等入口脚本放到包内 bin\（仅 Console 还用 bat）
+        if ($cfg.bats) {
+            $binDir = Join-Path $pkgDir "bin"
+            New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+            Get-ChildItem -LiteralPath (Join-Path $SrcRoot $cfg.bats) -Filter *.bat -File |
+                ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $binDir $_.Name) -Force }
+        }
 
         Copy-Item -LiteralPath (Join-Path $SrcRoot $cfg.readme) -Destination (Join-Path $pkgDir "先看我.md") -Force
 

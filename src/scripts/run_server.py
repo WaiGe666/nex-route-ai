@@ -1,5 +1,9 @@
+import hashlib
 import os
+import secrets
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
 # 源码模式：把 src 和 .deps 放进 sys.path；exe 模式由 PyInstaller 处理
@@ -7,12 +11,15 @@ if not getattr(sys, "frozen", False):
     _src = Path(__file__).resolve().parents[1]
     sys.path[:0] = [str(_src), str(_src / ".deps")]
 
+from shared import service  # noqa: E402
 from shared.paths import app_root  # noqa: E402
 
 import uvicorn  # noqa: E402
 import yaml  # noqa: E402
 
 ROOT = app_root()
+SERVICE_NAME = service.SERVICE_NAME
+EXE_NAME = "RelayServer.exe"
 
 
 def _relay_config() -> dict:
@@ -24,26 +31,124 @@ def _relay_config() -> dict:
         return {}
 
 
-cfg = _relay_config()
-# 优先级：环境变量 > relay.yaml > 默认值
-HOST = os.environ.get("RELAY_HOST") or str(cfg.get("host") or "127.0.0.1")
-PORT = int(os.environ.get("RELAY_PORT") or cfg.get("port") or 10100)
-CERT = os.environ.get("RELAY_TLS_CERT", "")
-KEY = os.environ.get("RELAY_TLS_KEY", "")
+def _ensure_config() -> tuple[str, str]:
+    """首次运行时生成配置，返回 (密码, 注册密钥)。"""
+    data = ROOT / "relay_server" / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    relay = data / "relay.yaml"
+    if relay.exists():
+        return "", ""
+
+    password = secrets.token_urlsafe(9)[:12]
+    enroll = secrets.token_hex(12)
+    cfg = {
+        "host": "0.0.0.0",
+        "port": 10100,
+        "syncWaitSeconds": 20,
+        "enrollEnabled": True,
+        "enrollSecret": enroll,
+        "adminUser": "admin",
+        "adminPasswordSha256": hashlib.sha256(password.encode()).hexdigest(),
+        "ipAllow": [],
+        "pathAllow": [r"D:\TIS", r"D:\Relay"],
+        "limits": {"perClientQps": 5, "perServerConcurrency": 2, "queueSize": 20},
+    }
+    relay.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    (data / "servers.yaml").write_text("servers: {}\n", encoding="utf-8")
+    (data / "clients.yaml").write_text("clients: {}\n", encoding="utf-8")
+    return password, enroll
+
+
+def _healthz(port: int, timeout: float = 2.0) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _run_foreground() -> None:
+    from relay_server.app.main import app
+
+    cfg = _relay_config()
+    host = os.environ.get("RELAY_HOST") or str(cfg.get("host") or "127.0.0.1")
+    port = int(os.environ.get("RELAY_PORT") or cfg.get("port") or 10100)
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        log_level="info",
+        ssl_certfile=os.environ.get("RELAY_TLS_CERT") or None,
+        ssl_keyfile=os.environ.get("RELAY_TLS_KEY") or None,
+    )
+
+
+def _show_first_install(password: str, enroll: str) -> None:
+    import ctypes
+
+    text = (
+        "RelayExec 首次安装完成\n\n"
+        f"面板地址：http://127.0.0.1:10100/admin/\n"
+        f"账号：admin\n"
+        f"密码：{password}\n"
+        f"注册密钥：{enroll}\n\n"
+        "请记录以上信息（只显示这一次）。\n"
+        "配置位置：relay_server\\data\\relay.yaml"
+    )
+    try:
+        ctypes.windll.user32.MessageBoxW(0, text, "RelayExec", 0x40)
+    except Exception:  # noqa: BLE001
+        print(text)
+
+
+def _install() -> None:
+    if not service.is_admin():
+        if service.elevate(["--install"]):
+            return
+        print("需要管理员权限才能注册服务。请右键“以管理员身份运行”。")
+        return
+
+    password, enroll = _ensure_config()
+    cfg = _relay_config()
+    port = int(cfg.get("port") or 10100)
+
+    if not service.has_winsw():
+        print("缺少 WinSW.exe，无法注册为 Windows 服务。")
+        return
+
+    print("正在注册服务 RelayExecServer ...")
+    service.install_service(SERVICE_NAME, EXE_NAME)
+    for _ in range(30):
+        if _healthz(port):
+            break
+        time.sleep(1)
+
+    if password:
+        _show_first_install(password, enroll)
+
+    if _healthz(port):
+        service.open_panel(port)
+    else:
+        print("服务已注册，但面板暂未响应，请查看 relay_server\\logs\\relay\\relay.log")
 
 
 def main() -> None:
-    # 直接导入 app 对象（而不是字符串），便于 PyInstaller 静态分析依赖
-    from relay_server.app.main import app
-
-    uvicorn.run(
-        app,
-        host=HOST,
-        port=PORT,
-        log_level="info",
-        ssl_certfile=CERT or None,
-        ssl_keyfile=KEY or None,
-    )
+    args = sys.argv[1:]
+    if "--service" in args or "--run" in args:
+        _run_foreground()
+        return
+    if "--uninstall" in args:
+        service.uninstall_service(SERVICE_NAME)
+        print("服务已卸载")
+        return
+    if "--panel" in args:
+        cfg = _relay_config()
+        service.open_panel(int(cfg.get("port") or 10100))
+        return
+    if "--install" in args or not args:
+        _install()
+        return
+    print("用法: RelayServer.exe [--install|--uninstall|--panel|--run]")
 
 
 if __name__ == "__main__":
