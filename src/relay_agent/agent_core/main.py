@@ -42,9 +42,10 @@ async def _run() -> None:
         host=rt.config.localApiHost,
         port=rt.config.localApiPort,
         log_level="warning",
-        install_signal_handlers=False,
     )
     server = uvicorn.Server(config)
+    # 信号由外层 asyncio.run 处理，避免和 WebSocket 客户端抢 SIGINT
+    server.install_signal_handlers = lambda: None
     server_task = asyncio.create_task(server.serve())
     server_task.add_done_callback(
         lambda t: logger.warning("local api stopped: %s", t.exception() if not t.cancelled() else "cancelled")
