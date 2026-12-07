@@ -1,0 +1,79 @@
+{
+  "meta": {
+    "name": "RelayExec",
+    "versionFile": "src/version.txt",
+    "sourceRoot": "src",
+    "distRoot": "dist",
+    "tmpRoot": "build/tmp"
+  },
+  "platforms": {
+    "server": {
+      "display": "中转机",
+      "package": "RelayExec-Server",
+      "service": "RelayExecServer",
+      "port": 10100,
+      "entry": "scripts/run_server.py",
+      "exe": "RelayServer.exe",
+      "include": [
+        "relay_server",
+        "shared",
+        "scripts/run_server.py",
+        "scripts/set_admin_password.py",
+        "packaging/install-relay.ps1",
+        "packaging/uninstall.ps1",
+        "packaging/copy_tree.py",
+        "packaging/gui/common.ps1",
+        "packaging/gui/run-installer.ps1",
+        "packaging/gui/relay-setup.ps1"
+      ],
+      "extra": [
+        { "from": "packaging/requirements/server.txt", "to": "requirements.txt" }
+      ],
+      "bats": "packaging/bat/server",
+      "readme": "packaging/readme/server.md"
+    },
+    "agent": {
+      "display": "目标机",
+      "package": "RelayExec-Agent",
+      "service": "RelayExecAgent",
+      "port": 10101,
+      "entry": "scripts/run_agent.py",
+      "exe": "RelayAgent.exe",
+      "include": [
+        "relay_agent",
+        "shared",
+        "scripts/run_agent.py",
+        "packaging/install-agent.ps1",
+        "packaging/uninstall.ps1",
+        "packaging/copy_tree.py",
+        "packaging/gui/common.ps1",
+        "packaging/gui/run-installer.ps1",
+        "packaging/gui/agent-setup.ps1"
+      ],
+      "extra": [
+        { "from": "packaging/requirements/agent.txt", "to": "requirements.txt" },
+        { "from": "packaging/requirements/agent-browser.txt", "to": "requirements-browser.txt" }
+      ],
+      "bats": "packaging/bat/agent",
+      "readme": "packaging/readme/agent.md"
+    },
+    "console": {
+      "display": "本机",
+      "package": "RelayExec-Console",
+      "service": "",
+      "port": 0,
+      "entry": "",
+      "exe": "",
+      "include": [
+        { "from": "console/tools", "to": "tools" },
+        "packaging/gui/common.ps1",
+        "packaging/gui/run-installer.ps1",
+        "packaging/gui/console-setup.ps1",
+        "packaging/install-console.ps1"
+      ],
+      "extra": [],
+      "bats": "packaging/bat/console",
+      "readme": "packaging/readme/console.md"
+    }
+  }
+}
