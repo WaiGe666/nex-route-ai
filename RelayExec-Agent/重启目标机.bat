@@ -10,7 +10,7 @@ echo [3/3] waiting for agent local api ...
 set /a tries=0
 :waitagent
 timeout /t 2 >nul
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try{ $r=Invoke-WebRequest 'http://127.0.0.1:10101/status' -UseBasicParsing -TimeoutSec 2; if($r.StatusCode -eq 200){ exit 0 } else { exit 1 } }catch{ exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Get-NetTCPConnection -LocalPort 10101 -State Listen -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
 if %errorlevel%==0 goto agent_ok
 set /a tries+=1
 if %tries% geq 15 goto agent_fail

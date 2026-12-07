@@ -9,6 +9,7 @@ Environment variable RELAY_CHROME_CDP overrides the endpoint (default
 http://127.0.0.1:9222).
 """
 import base64
+import json
 import os
 import socket
 import subprocess
@@ -37,7 +38,12 @@ class BrowserSession:
 
     async def _ensure(self):
         if self._browser is not None:
-            return self._browser
+            try:
+                if self._browser.is_connected():
+                    return self._browser
+            except Exception:  # noqa: BLE001
+                pass
+            await self.close()
         try:
             self._pw = await async_playwright().start()
             self._browser = await self._pw.chromium.connect_over_cdp(self.cdp_url)
@@ -171,6 +177,70 @@ class BrowserSession:
             pass
         self._pw = None
 
+    @staticmethod
+    def _profile_default() -> str:
+        base = DEFAULT_PROFILE
+        for name in ("Default", "Profile 1", "Profile 2"):
+            path = os.path.join(base, name)
+            if os.path.isdir(path):
+                return path
+        return os.path.join(base, "Default")
+
+    async def bookmarks(self) -> dict:
+        path = os.path.join(self._profile_default(), "Bookmarks")
+        if not os.path.exists(path):
+            raise _err(ErrorCode.E_BAD_REQUEST, "Bookmarks file not found")
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        items = []
+
+        def walk(node, folder):
+            kind = node.get("type")
+            if kind == "folder":
+                for child in node.get("children", []):
+                    walk(child, folder + [node.get("name", "")])
+            elif kind == "url":
+                items.append(
+                    {"folder": "/".join(folder), "name": node.get("name", ""), "url": node.get("url", "")}
+                )
+
+        labels = {"bookmark_bar": "书签栏", "other": "其他书签", "synced": "移动设备书签"}
+        roots = data.get("roots", {})
+        for key, label in labels.items():
+            if key in roots:
+                for child in roots[key].get("children", []):
+                    walk(child, [label])
+        return {"count": len(items), "items": items[:200]}
+
+    async def history(self, limit: int = 20) -> dict:
+        import sqlite3
+        from datetime import datetime, timedelta
+
+        path = os.path.join(self._profile_default(), "History")
+        if not os.path.exists(path):
+            raise _err(ErrorCode.E_BAD_REQUEST, "History file not found")
+        uri = f"file:{path}?mode=ro&immutable=1"
+        try:
+            conn = sqlite3.connect(uri, uri=True, timeout=5)
+            try:
+                rows = conn.execute(
+                    "SELECT url, title, last_visit_time FROM urls ORDER BY last_visit_time DESC LIMIT ?",
+                    (max(1, min(200, int(limit))),),
+                ).fetchall()
+            finally:
+                conn.close()
+        except Exception as exc:  # noqa: BLE001
+            raise _err(ErrorCode.E_BAD_REQUEST, f"read history failed: {exc}") from exc
+        epoch = datetime(1601, 1, 1)
+        out = []
+        for url, title, ts in rows:
+            try:
+                when = (epoch + timedelta(microseconds=int(ts))).strftime("%Y-%m-%d %H:%M:%S")
+            except Exception:  # noqa: BLE001
+                when = ""
+            out.append({"url": url, "title": title or "", "lastVisit": when})
+        return {"count": len(out), "items": out}
+
     async def handle(self, action: str, data: dict) -> dict:
         if action == "browser_tabs":
             return await self.tabs()
@@ -188,6 +258,10 @@ class BrowserSession:
             )
         if action == "browser_close":
             return await self.close_tab(data.get("tabId", "0"))
+        if action == "browser_bookmarks":
+            return await self.bookmarks()
+        if action == "browser_history":
+            return await self.history(int(data.get("limit") or 20))
         raise _err(ErrorCode.E_BAD_REQUEST, f"unsupported browser action: {action}")
 
 

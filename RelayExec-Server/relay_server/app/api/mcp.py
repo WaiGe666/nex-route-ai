@@ -36,6 +36,8 @@ _STRUCTURED_TOOLS = {
     "browser_get_text",
     "browser_screenshot",
     "browser_close",
+    "browser_bookmarks",
+    "browser_history",
 }
 
 

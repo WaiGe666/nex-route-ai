@@ -10,7 +10,7 @@ echo [3/3] waiting for relay to answer ...
 set /a tries=0
 :waitrelay
 timeout /t 2 >nul
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try{ $r=Invoke-WebRequest 'http://127.0.0.1:10100/healthz' -UseBasicParsing -TimeoutSec 2; if($r.StatusCode -eq 200){ exit 0 } else { exit 1 } }catch{ exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Get-NetTCPConnection -LocalPort 10100 -State Listen -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
 if %errorlevel%==0 goto relay_ok
 set /a tries+=1
 if %tries% geq 15 goto relay_fail

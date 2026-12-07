@@ -38,6 +38,8 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "browser_get_text", "description": "读取标签页中某个选择器的文本", "inputSchema": _obj({"serverId": _S, "tabId": _S, "selector": _S}, ["serverId"])},
     {"name": "browser_screenshot", "description": "截取标签页为 JPEG base64（只读）", "inputSchema": _obj({"serverId": _S, "tabId": _S, "fullPage": _B, "quality": _I}, ["serverId"])},
     {"name": "browser_close", "description": "关闭指定标签页", "inputSchema": _obj({"serverId": _S, "tabId": _S}, ["serverId"])},
+    {"name": "browser_bookmarks", "description": "读取目标机 Chrome 的收藏夹目录", "inputSchema": _obj({"serverId": _S}, ["serverId"])},
+    {"name": "browser_history", "description": "读取目标机 Chrome 最近的历史记录", "inputSchema": _obj({"serverId": _S, "limit": _I}, ["serverId"])},
 ]
 
 TOOL_NAMES = tuple(t["name"] for t in TOOLS)
