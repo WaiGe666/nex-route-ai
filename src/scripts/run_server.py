@@ -117,7 +117,18 @@ def _install() -> None:
         return
 
     print("正在注册服务 RelayExecServer ...")
-    service.install_service(SERVICE_NAME, EXE_NAME)
+    try:
+        service.install_service(SERVICE_NAME, EXE_NAME)
+    except Exception as exc:  # noqa: BLE001
+        import ctypes
+
+        try:
+            ctypes.windll.user32.MessageBoxW(
+                0, f"注册服务失败：\n{exc}\n\n详见 logs\\install.log", "RelayExec", 0x10
+            )
+        except Exception:  # noqa: BLE001
+            print(f"注册服务失败: {exc}")
+        return
     for _ in range(30):
         if _healthz(port):
             break

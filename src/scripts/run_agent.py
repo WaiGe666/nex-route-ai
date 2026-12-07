@@ -85,7 +85,11 @@ def _install() -> None:
         _message("RelayExec Agent", "缺少 WinSW.exe，无法注册为 Windows 服务。")
         return
     print("正在注册服务 RelayExecAgent ...")
-    service.install_service(SERVICE_NAME, EXE_NAME)
+    try:
+        service.install_service(SERVICE_NAME, EXE_NAME)
+    except Exception as exc:  # noqa: BLE001
+        _message("RelayExec Agent", f"注册服务失败：\n{exc}\n\n详见 logs\\install.log")
+        return
     _message("RelayExec Agent", "已注册为 Windows 服务并在后台运行。\n\n看中转机面板「服务器」页确认是否在线。")
 
 

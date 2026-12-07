@@ -46,12 +46,40 @@ def has_winsw() -> bool:
     return winsw_path().exists()
 
 
-def _run_winsw(*args: str) -> int:
+def _run_winsw(*args: str, timeout: int = 45) -> int:
     exe = winsw_path()
     if not exe.exists():
         raise RuntimeError("WinSW.exe not found next to the exe")
-    proc = subprocess.run([str(exe), *args], capture_output=True, text=True, timeout=120)
-    return proc.returncode
+    try:
+        proc = subprocess.run(
+            [str(exe), *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return proc.returncode
+    except subprocess.TimeoutExpired as exc:
+        _log(f"WinSW {' '.join(args)} timed out after {timeout}s")
+        raise RuntimeError(f"WinSW {' '.join(args)} timed out") from exc
+
+
+def _log(text: str) -> None:
+    try:
+        log_dir = app_root() / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        with (log_dir / "install.log").open("a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _delete_service_sc(name: str) -> None:
+    """用 sc 直接删服务，避免 WinSW 在服务已存在时弹交互窗口。"""
+    subprocess.run(["sc", "stop", name], capture_output=True, timeout=30)
+    time.sleep(1)
+    subprocess.run(["sc", "delete", name], capture_output=True, timeout=30)
+    time.sleep(2)
 
 
 def _write_service_xml(name: str, exe_name: str) -> Path:
@@ -74,17 +102,26 @@ def _write_service_xml(name: str, exe_name: str) -> Path:
 
 
 def install_service(name: str, exe_name: str) -> None:
-    _run_winsw("stop")
-    _run_winsw("uninstall")
-    time.sleep(1)
+    log = _log
     xml = _write_service_xml(name, exe_name)
-    _run_winsw("install", str(xml))
-    _run_winsw("start")
+    log(f"service xml: {xml}")
+    _delete_service_sc(name)
+    log("old service removed (if any), installing")
+    rc = _run_winsw("install", str(xml))
+    log(f"install rc={rc}")
+    if rc != 0:
+        raise RuntimeError(f"WinSW install failed (rc={rc})")
+    time.sleep(1)
+    rc = _run_winsw("start", str(xml))
+    log(f"start rc={rc}")
+    if rc != 0:
+        raise RuntimeError(f"WinSW start failed (rc={rc})")
 
 
 def uninstall_service(name: str) -> None:
-    _run_winsw("stop")
-    _run_winsw("uninstall")
+    _delete_service_sc(name)
+    log = _log
+    log(f"service {name} removed via sc")
 
 
 def start_service(name: str) -> None:
