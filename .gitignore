@@ -1,5 +1,6 @@
 # 构建产物
 dist/
+packages/
 build/tmp/
 
 # 构建工具

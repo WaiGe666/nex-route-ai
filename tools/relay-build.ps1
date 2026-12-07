@@ -28,6 +28,7 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ManifestPath = Join-Path $RepoRoot "build\platforms.json"
 $SrcRoot = Join-Path $RepoRoot "src"
 $DistRoot = Join-Path $RepoRoot "dist"
+$PackageRoot = Join-Path $RepoRoot "packages"
 $TmpRoot = Join-Path $RepoRoot "build\tmp"
 
 $SkipDirs = @("__pycache__", "data", "logs", "tmp", ".deps", "chrome-profile")
@@ -235,7 +236,7 @@ function Invoke-Build($manifest, [string]$only) {
 
 function Invoke-Clean {
     Write-Step "clean"
-    foreach ($p in @($DistRoot, $TmpRoot)) {
+    foreach ($p in @($DistRoot, $TmpRoot, $PackageRoot)) {
         if (Test-Path $p) { Remove-Item -LiteralPath $p -Recurse -Force; Write-Ok "removed $p" }
     }
     Get-ChildItem -LiteralPath $RepoRoot -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue |
@@ -265,7 +266,7 @@ function Get-PackageFiles([string]$PackageDir) {
 
 function Invoke-Pack($manifest, [string]$only) {
     $ver = Get-BuildVersion $manifest
-    $outDir = Join-Path $DistRoot "release"
+    $outDir = $PackageRoot
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -357,7 +358,7 @@ function Invoke-Release($manifest, [string]$only) {
     Invoke-Pack $manifest $only
     $span = [int]((Get-Date) - $started).TotalSeconds
     Write-Step "release finished in ${span}s"
-    Get-ChildItem (Join-Path $DistRoot "release") -Filter *.zip | ForEach-Object {
+    Get-ChildItem (Join-Path $PackageRoot "*.zip") -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
         Write-Host ("   {0,-34} {1,9:N0} bytes" -f $_.Name, $_.Length)
     }
 }

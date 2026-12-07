@@ -1,22 +1,22 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0.."
 echo ============================================
 echo   RelayExec full build (exe + packages)
 echo ============================================
 echo.
 echo [1/2] building exe (PyInstaller)...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\relay-build.ps1" exe
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\tools\relay-build.ps1" exe
 if errorlevel 1 goto fail
 echo.
 echo [2/2] building packages...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\relay-build.ps1" release
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\tools\relay-build.ps1" release
 if errorlevel 1 goto fail
 echo.
 echo ============================================
 echo   DONE
-echo   packages: %~dp0dist\release
+echo   packages: %CD%\packages
 echo ============================================
-dir /b "%~dp0dist\release\*.zip"
+dir /b "%CD%\packages\*.zip"
 goto end
 :fail
 echo.

@@ -1,18 +1,18 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0.."
 echo ============================================
 echo   RelayExec quick build (packages only)
 echo   (reuses existing exe; use 打包.bat if code changed)
 echo ============================================
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\relay-build.ps1" release
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\tools\relay-build.ps1" release
 if errorlevel 1 goto fail
 echo.
 echo ============================================
 echo   DONE
-echo   packages: %~dp0dist\release
+echo   packages: %CD%\packages
 echo ============================================
-dir /b "%~dp0dist\release\*.zip"
+dir /b "%CD%\packages\*.zip"
 goto end
 :fail
 echo.
