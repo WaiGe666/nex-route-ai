@@ -1,7 +1,5 @@
 """首次安装窗口：填参数 -> 窗口内逐行显示安装进度。"""
 import threading
-import tkinter as tk
-from tkinter import ttk
 
 DEFAULT_PORT = "10100"
 
@@ -9,9 +7,11 @@ DEFAULT_PORT = "10100"
 def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dict | None:
     """install_fn(values, log) -> dict；返回 {ok, error, info}。
 
-    values: {port, password, enroll}
-    log(msg): 线程安全地把一行写到窗口日志区
+    tkinter 在函数内导入：即使运行环境缺 Tcl/Tk，也只影响弹窗，不影响服务启动。
     """
+    import tkinter as tk
+    from tkinter import ttk
+
     state: dict = {"ok": False, "error": "", "info": None}
     root = tk.Tk()
     root.title(f"{title} - 首次安装")
@@ -143,6 +143,8 @@ def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dic
 
 def selftest() -> None:
     """验证 tkinter 在 exe 里可用：开窗口，1.5 秒自动关。"""
+    import tkinter as tk
+
     root = tk.Tk()
     root.title("tk selftest")
     root.geometry("240x120")
