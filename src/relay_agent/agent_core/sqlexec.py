@@ -7,6 +7,7 @@ import os
 from shared.protocol.errors import ErrorCode, RelayError
 
 _PS = r"""
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
 $conn = New-Object System.Data.SqlClient.SqlConnection $env:RELAY_DB_CONN
 try {

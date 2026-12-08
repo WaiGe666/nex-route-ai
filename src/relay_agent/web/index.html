@@ -184,7 +184,9 @@ function go(p){S.page=p;buildNav();const [t,s]=PAGES[p];$('#pageTitle').textCont
 async function refresh(){
   try{
     const [ov,pm,db]=await Promise.all([api('/admin/api/overview'),api('/admin/api/permissions'),api('/admin/api/database')]);
-    S.ov=ov;S.perms=pm;S.db=db;
+    S.ov=ov;S.db=db;
+    // 权限页有未保存的修改时，不要用后端值覆盖，否则会"点了又变回去"
+    if(S.page!=='perms'||!S.dirty) S.perms=pm;
     const chip=$('#connChip');chip.textContent='连接：'+(ov.connected?'已连中继':'未连接');chip.className='chip '+(ov.connected?'ok':'off');
     renderBanner();
   }catch(e){}
@@ -214,7 +216,7 @@ function renderBanner(){
 }
 async function setControlled(){
   if(!confirm('把命令执行、文件删除、数据库删除/结构变更全部关闭？')) return;
-  try{await api('/admin/api/permissions/controlled',{method:'POST'});toast('已切换为受控模式');await refresh();render();}catch(e){toast(e.message,true);}
+  try{await api('/admin/api/permissions/controlled',{method:'POST'});S.dirty=false;toast('已切换为受控模式');await refresh();render();}catch(e){toast(e.message,true);}
 }
 function render(){
   const [t,s]=PAGES[S.page];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;
@@ -323,16 +325,19 @@ function togglePerm(group,key){
   if(!p[group])p[group]={};
   p[group][key]=!p[group][key];
   S.perms.permissions=p;
+  S.dirty=true;
   renderPerms();
 }
 function toggleAgent(){
   S.perms.switches.enableAgent=!S.perms.switches.enableAgent;
+  S.dirty=true;
   renderPerms();
 }
 async function savePerms(){
   try{
     await api('/admin/api/permissions',{method:'PUT',body:JSON.stringify(S.perms)});
-    toast('权限已保存，立即生效');await refresh();
+    S.dirty=false;
+    toast('权限已保存，立即生效');await refresh();render();
   }catch(e){toast(e.message,true);}
 }
 /* ---------- settings ---------- */
