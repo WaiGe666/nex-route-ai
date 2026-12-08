@@ -239,9 +239,11 @@ def create_app(rt: Runtime) -> FastAPI:
         db = rt.config.database
         return {
             "configured": bool(db.connectionString),
+            "connectionString": db.connectionString,
             "preview": _mask_conn(db.connectionString),
             "commandTimeout": db.commandTimeout,
             "maxRows": db.maxRows,
+            "readOnly": db.readOnly,
         }
 
     @app.put("/admin/api/database")

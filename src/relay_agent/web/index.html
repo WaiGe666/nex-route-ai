@@ -297,12 +297,11 @@ function pill(on,label,onclick,high){
   return `<div class="pill ${on?'':'off'} ${high?'high':''}" onclick="${onclick}"><span class="dot">${on?'✓':'×'}</span>${esc(label)}${high?'<span class="risk">高危</span>':''}</div>`;
 }
 function renderPerms(){
-  const p=S.perms.permissions||{}, sw=S.perms.switches||{};
+  const p=S.perms.permissions||{};
   $('#content').innerHTML=`
   <div class="toolbar"><span class="hint">默认全关高危项；改完点「保存」。中继侧 ClientId 的工具白名单是另一层，两层都放行才执行。</span>
     <div class="grow"></div>
     <button class="btn" onclick="setControlled()">一键切换受控模式</button>
-    <button class="btn" onclick="toggleAgent()">${sw.enableAgent?'总开关：已启用':'总开关：已关闭'}</button>
     <button class="btn pri" onclick="savePerms()">保存</button></div>
   <div class="card">
     <h3 class="sec">命令 / 文件 / 系统 / 浏览器</h3>
@@ -328,11 +327,6 @@ function togglePerm(group,key){
   S.dirty=true;
   renderPerms();
 }
-function toggleAgent(){
-  S.perms.switches.enableAgent=!S.perms.switches.enableAgent;
-  S.dirty=true;
-  renderPerms();
-}
 async function savePerms(){
   try{
     await api('/admin/api/permissions',{method:'PUT',body:JSON.stringify(S.perms)});
@@ -349,7 +343,7 @@ function renderSettings(){
     <div class="hint" style="margin-bottom:10px">连接串含密码，只保存在本机 <span class="mono">_app\\relay_agent\\config\\agent_config.json</span></div>
     ${db.configured?`<div class="hint">当前：<span class="mono">${esc(db.preview)}</span></div>`:''}
     <label class="hint" style="display:block;margin:10px 0 6px">连接串</label>
-    <input id="f-conn" style="width:100%" placeholder="Server=localhost;Database=TIS_HF_CAIJI;User Id=sa;Password=你的密码;TrustServerCertificate=True"/>
+    <input id="f-conn" style="width:100%" value="${esc(db.connectionString||'')}" placeholder="Server=localhost;Database=TIS_HF_CAIJI;User Id=sa;Password=你的密码;TrustServerCertificate=True"/>
     <label class="hint" style="display:block;margin-top:10px"><input type="checkbox" id="f-ro" ${db.readOnly?'checked':''}/> 只读模式（只允许 SELECT，写入/结构变更全部拒绝，连接串用只读账号更稳）</label>
     <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
       <button class="btn pri" onclick="saveDb()">保存</button>
