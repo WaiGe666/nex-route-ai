@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import threading
 from logging.handlers import RotatingFileHandler
 
@@ -68,6 +69,10 @@ def main() -> None:
         asyncio.run(_run())
     except KeyboardInterrupt:
         logger.info("agent stopped")
+    finally:
+        # WinSW 停止服务时会等进程退出；这里强制结束，避免留下孤儿进程占用 _internal
+        logging.shutdown()
+        os._exit(0)
 
 
 if __name__ == "__main__":
