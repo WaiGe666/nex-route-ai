@@ -26,7 +26,7 @@ class AppContext:
     tasks: TaskManager
     hub: AgentHub
     admin_auth: AdminAuth
-    transfers: dict[str, str]
+    transfers: dict[str, tuple[str, str]]
 
     @classmethod
     def build(cls) -> "AppContext":

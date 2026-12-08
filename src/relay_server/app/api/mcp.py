@@ -80,6 +80,7 @@ def _validate(name: str, args: dict) -> None:
 async def _call_tool(ctx, client_id: str, entry, name: str, args: dict) -> dict:
     _validate(name, args)
     if name == "list_servers":
+        ctx.auth.check_tool(entry, name)
         out = []
         for sid in entry.allowServerIds:
             srv = ctx.settings.servers.get(sid)
@@ -95,12 +96,17 @@ async def _call_tool(ctx, client_id: str, entry, name: str, args: dict) -> dict:
                 )
         return {"servers": out}
 
+    if name in ("task_status", "task_output", "task_kill"):
+        ctx.auth.check_tool(entry, name)
+        rec = ctx.tasks.get(args["taskId"])
+        if rec.client_id != client_id:
+            raise RelayError(ErrorCode.E_TASK_NOT_FOUND, args["taskId"])
+
     if name == "task_status":
-        return ctx.tasks.get(args["taskId"]).snapshot()
+        return rec.snapshot()
     if name == "task_output":
         return ctx.tasks.output(args["taskId"], int(args.get("offset") or 0))
     if name == "task_kill":
-        rec = ctx.tasks.get(args["taskId"])
         conn = ctx.hub.conns.get(rec.server_id)
         if conn:
             await conn.send(
@@ -122,9 +128,10 @@ async def _call_tool(ctx, client_id: str, entry, name: str, args: dict) -> dict:
     }
     if name in transfer_tools:
         transfer_id = args.get("transferId", "")
-        server_id = ctx.transfers.get(transfer_id, "")
-        if not server_id:
+        owner = ctx.transfers.get(transfer_id)
+        if not owner or owner[1] != client_id:
             raise RelayError(ErrorCode.E_TRANSFER, "unknown transfer")
+        server_id = owner[0]
         ctx.auth.check_server(entry, server_id)
         if name.endswith(("finish", "cancel")):
             ctx.transfers.pop(transfer_id, None)
@@ -144,7 +151,7 @@ async def _call_tool(ctx, client_id: str, entry, name: str, args: dict) -> dict:
     if name in ("file_upload_start", "file_download_start"):
         transfer_id = args.get("transferId") or uuid.uuid4().hex
         data["transferId"] = transfer_id
-        ctx.transfers[transfer_id] = server_id
+        ctx.transfers[transfer_id] = (server_id, client_id)
     timeout = min(int(args.get("timeout") or 60), 3600)
     rec = ctx.tasks.create(client_id, server_id, name, timeout)
     await ctx.hub.send_task(rec, data)

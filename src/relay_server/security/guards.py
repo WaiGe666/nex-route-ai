@@ -16,14 +16,15 @@ class AuthService:
         entry = self.settings.clients.get(client_id)
         if not entry or not entry.enable:
             raise RelayError(ErrorCode.E_AUTH, "client not found or disabled")
-        if secret:
-            secrets = {
-                self.settings.servers[sid].agentSecret
-                for sid in entry.allowServerIds
-                if sid in self.settings.servers
-            }
-            if secret not in secrets:
-                raise RelayError(ErrorCode.E_AUTH, "bad secret")
+        if not secret:
+            raise RelayError(ErrorCode.E_AUTH, "missing secret")
+        secrets = {
+            self.settings.servers[sid].agentSecret
+            for sid in entry.allowServerIds
+            if sid in self.settings.servers
+        }
+        if secret not in secrets:
+            raise RelayError(ErrorCode.E_AUTH, "bad secret")
         return entry
 
     def check_server(self, entry: ClientEntry, server_id: str) -> None:
