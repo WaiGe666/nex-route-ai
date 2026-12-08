@@ -9,18 +9,14 @@ if not "%errorlevel%"=="0" (
   pause
   exit /b 1
 )
-sc query RelayExecAgent >nul 2>&1
-if errorlevel 1 (
-  echo [INFO] service RelayExecAgent is not installed
-  pause
-  exit /b 0
-)
 echo stopping RelayExecAgent ...
-sc stop RelayExecAgent
-:waitstop
+sc stop RelayExecAgent >nul 2>&1
+timeout /t 2 >nul
+echo killing leftover process ...
+taskkill /f /im RelayAgent.exe >nul 2>&1
+echo killing chrome (agent profile) ...
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -match 'RelayExec-Agent' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 timeout /t 1 >nul
-sc query RelayExecAgent | find "STOPPED" >nul
-if errorlevel 1 goto waitstop
 echo.
 echo [OK] agent stopped (config kept).
 pause

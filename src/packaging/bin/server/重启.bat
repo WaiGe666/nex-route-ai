@@ -21,6 +21,8 @@ sc stop RelayExecServer >nul
 timeout /t 1 >nul
 sc query RelayExecServer | find "STOPPED" >nul
 if errorlevel 1 goto waitstop
+taskkill /f /im RelayServer.exe >nul 2>&1
+timeout /t 1 >nul
 echo [2/2] starting RelayExecServer ...
 sc start RelayExecServer >nul
 :waitstart

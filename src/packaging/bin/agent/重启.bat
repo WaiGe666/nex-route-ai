@@ -21,6 +21,8 @@ sc stop RelayExecAgent >nul
 timeout /t 1 >nul
 sc query RelayExecAgent | find "STOPPED" >nul
 if errorlevel 1 goto waitstop
+taskkill /f /im RelayAgent.exe >nul 2>&1
+timeout /t 1 >nul
 echo [2/2] starting RelayExecAgent ...
 sc start RelayExecAgent >nul
 :waitstart

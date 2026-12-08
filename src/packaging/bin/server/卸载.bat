@@ -12,6 +12,7 @@ if not "%errorlevel%"=="0" (
 echo ============================================
 echo   RelayExec Server uninstall
 echo   - stop and delete Windows service
+echo   - kill leftover process
 echo   - remove config / logs / first-install info
 echo   - keep exe, _internal, _app\packaging, WinSW
 echo ============================================
@@ -19,6 +20,8 @@ echo.
 echo [1/4] stopping service ...
 sc stop RelayExecServer >nul 2>&1
 timeout /t 2 >nul
+taskkill /f /im RelayServer.exe >nul 2>&1
+timeout /t 1 >nul
 echo [2/4] deleting service ...
 sc delete RelayExecServer >nul 2>&1
 echo [3/4] removing runtime data ...

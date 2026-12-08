@@ -9,18 +9,12 @@ if not "%errorlevel%"=="0" (
   pause
   exit /b 1
 )
-sc query RelayExecServer >nul 2>&1
-if errorlevel 1 (
-  echo [INFO] service RelayExecServer is not installed
-  pause
-  exit /b 0
-)
 echo stopping RelayExecServer ...
-sc stop RelayExecServer
-:waitstop
+sc stop RelayExecServer >nul 2>&1
+timeout /t 2 >nul
+echo killing leftover process ...
+taskkill /f /im RelayServer.exe >nul 2>&1
 timeout /t 1 >nul
-sc query RelayExecServer | find "STOPPED" >nul
-if errorlevel 1 goto waitstop
 echo.
 echo [OK] relay stopped (config kept).
 pause
