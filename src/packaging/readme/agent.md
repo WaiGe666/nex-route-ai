@@ -61,3 +61,23 @@ RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 b
 ## 本地管理面板
 
 浏览器打开 `http://127.0.0.1:10101/admin/`，用安装时设置的账号密码登录。可看执行记录、改权限、配数据库连接。
+
+顶部横幅会显示当前模式：
+
+- 绿色「受控模式」= 自由命令和删除已关闭
+- 红色「运维模式」= 有高危项在开，用完点「一键切换受控模式」
+
+## 数据库配置（可选）
+
+要用 `db_query`（按 SQL 类型受权限控制）时，面板「设置」填连接串：
+
+```
+Server=localhost,1433;Database=TIS_HF_CAIJI;User Id=sa;Password=你的密码;TrustServerCertificate=True
+```
+
+- **端口写在 `Server=` 里**：默认实例 1433 可省略；非默认写 `localhost,14330`；命名实例写 `localhost\SQLEXPRESS`
+- 用 SQL 账号，不要写 `Integrated Security=True`（Windows 验证走服务账号 SYSTEM，通常没 SQL 授权）
+- 点「测试连接」显示成功，再点「保存」
+- 连接串含明文密码，存在 `_app\relay_agent\config\agent_config.json`
+
+数据库权限按语句类型：`SELECT/INSERT/UPDATE/MERGE/CREATE/ALTER/EXEC/注释` 默认开，`DELETE/DROP/TRUNCATE` 默认关；勾「只读模式」后只允许 `SELECT`。
