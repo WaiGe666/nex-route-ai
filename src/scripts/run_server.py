@@ -31,6 +31,24 @@ def _relay_config() -> dict:
         return {}
 
 
+def _write_first_install(password: str, enroll: str) -> None:
+    """把首次安装信息落盘，避免弹窗没看到就再也找不到密码。"""
+    try:
+        text = (
+            "RelayExec 首次安装信息\n"
+            "======================\n"
+            f"面板地址：http://127.0.0.1:10100/admin/\n"
+            f"账号：admin\n"
+            f"密码：{password}\n"
+            f"注册密钥：{enroll}\n\n"
+            "本文件含明文密码，仅限本机保管。\n"
+            "忘记密码：管理员命令行运行 RelayServer.exe --reset-password\n"
+        )
+        (ROOT / "首次安装.txt").write_text(text, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _ensure_config() -> tuple[str, str]:
     """首次运行时生成配置，返回 (密码, 注册密钥)。"""
     data = ROOT / "relay_server" / "data"
@@ -56,6 +74,7 @@ def _ensure_config() -> tuple[str, str]:
     relay.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
     (data / "servers.yaml").write_text("servers: {}\n", encoding="utf-8")
     (data / "clients.yaml").write_text("clients: {}\n", encoding="utf-8")
+    _write_first_install(password, enroll)
     return password, enroll
 
 
@@ -143,10 +162,37 @@ def _install() -> None:
         print("服务已注册，但面板暂未响应，请查看 relay_server\\logs\\relay\\relay.log")
 
 
+def _reset_password() -> None:
+    if not service.is_admin():
+        if service.elevate(["--reset-password"]):
+            return
+        print("需要管理员权限")
+        return
+    relay = ROOT / "relay_server" / "data" / "relay.yaml"
+    if not relay.exists():
+        print("还没有配置，直接双击 RelayServer.exe 安装")
+        return
+    cfg = yaml.safe_load(relay.read_text(encoding="utf-8-sig")) or {}
+    password = secrets.token_urlsafe(9)[:12]
+    cfg["adminPasswordSha256"] = hashlib.sha256(password.encode()).hexdigest()
+    relay.write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    enroll = cfg.get("enrollSecret", "")
+    _write_first_install(password, enroll)
+    _show_first_install(password, enroll)
+    try:
+        service.restart_service(SERVICE_NAME)
+    except Exception as exc:  # noqa: BLE001
+        print(f"服务重启失败: {exc}")
+    service.open_panel(int(cfg.get("port") or 10100))
+
+
 def main() -> None:
     args = sys.argv[1:]
     if "--service" in args or "--run" in args:
         _run_foreground()
+        return
+    if "--reset-password" in args:
+        _reset_password()
         return
     if "--uninstall" in args:
         service.uninstall_service(SERVICE_NAME)
@@ -159,7 +205,7 @@ def main() -> None:
     if "--install" in args or not args:
         _install()
         return
-    print("用法: RelayServer.exe [--install|--uninstall|--panel|--run]")
+    print("用法: RelayServer.exe [--install|--uninstall|--reset-password|--panel|--run]")
 
 
 if __name__ == "__main__":

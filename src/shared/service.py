@@ -134,6 +134,12 @@ def start_service(name: str) -> None:
     _run_winsw("start")
 
 
+def restart_service(name: str) -> None:
+    subprocess.run(["sc", "stop", name], capture_output=True, timeout=30)
+    time.sleep(2)
+    subprocess.run(["sc", "start", name], capture_output=True, timeout=30)
+
+
 def service_running(name: str) -> bool:
     try:
         out = subprocess.run(["sc", "query", name], capture_output=True, text=True, timeout=10).stdout
