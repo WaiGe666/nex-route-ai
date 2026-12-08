@@ -49,11 +49,15 @@ def _resolve_python(python_path: str) -> str:
 
 
 class PathGuard:
+    """路径白名单；roots 为空表示不限制（放开所有路径）。"""
+
     def __init__(self, roots: list[str]) -> None:
-        self.roots = [Path(r).resolve() for r in roots]
+        self.roots = [Path(r).resolve() for r in roots if r]
 
     def check(self, remote_path: str) -> Path:
         target = Path(remote_path).resolve()
+        if not self.roots:
+            return target
         if not any(str(target).lower().startswith(str(r).lower()) for r in self.roots):
             raise RelayError(ErrorCode.E_PATH_DENIED, remote_path)
         return target

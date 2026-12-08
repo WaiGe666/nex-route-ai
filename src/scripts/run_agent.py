@@ -58,7 +58,7 @@ def _ensure_config() -> bool:
         agentSecret=pkg["enrollSecret"],
         localToken=secrets.token_hex(16),
         pythonPath="",
-        pathAllow=[r"D:\TIS", r"D:\Relay"],
+        pathAllow=[],
     )
     _config_path().parent.mkdir(parents=True, exist_ok=True)
     _config_path().write_text(

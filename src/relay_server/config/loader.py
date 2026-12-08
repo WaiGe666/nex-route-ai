@@ -28,7 +28,7 @@ _DEFAULT_RELAY = {
     "ipAllow": [],
     "syncWaitSeconds": 20,
     "limits": {"perClientQps": 5, "perServerConcurrency": 2, "queueSize": 20},
-    "pathAllow": ["D:\\TIS", "D:\\Relay"],
+    "pathAllow": [],
 }
 _DEFAULT_SERVERS = {
     "servers": {

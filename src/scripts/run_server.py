@@ -114,7 +114,7 @@ def _do_install(values: dict, log) -> dict:
     port = int(values["port"])
     password = values["password"]
     enroll = (values.get("enroll") or "").strip() or secrets.token_hex(12)
-    paths = values.get("pathAllow") or [r"D:\TIS", r"D:\Relay"]
+    paths = values.get("pathAllow") or []
 
     if not service.has_winsw():
         raise RuntimeError("缺少 WinSW.exe，无法注册为 Windows 服务")

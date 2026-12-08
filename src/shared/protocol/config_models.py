@@ -40,7 +40,7 @@ class RelayConfig(BaseModel):
     tls: TlsConfig = Field(default_factory=TlsConfig)
     syncWaitSeconds: int = 20
     limits: Limits = Field(default_factory=Limits)
-    pathAllow: list[str] = Field(default_factory=lambda: ["D:\\TIS", "D:\\Relay"])
+    pathAllow: list[str] = Field(default_factory=list)
     auditRetainMonths: int = 6
 
 
@@ -71,7 +71,7 @@ class AgentConfig(BaseModel):
     maxConcurrency: int = 4
     perClientConcurrency: int = 2
     queueSize: int = 20
-    pathAllow: list[str] = Field(default_factory=lambda: ["D:\\TIS", "D:\\Relay"])
+    pathAllow: list[str] = Field(default_factory=list)
     switches: Switches = Field(default_factory=Switches)
     whitelistEnabled: bool = False
     whitelist: list[WhitelistEntry] = Field(default_factory=list)

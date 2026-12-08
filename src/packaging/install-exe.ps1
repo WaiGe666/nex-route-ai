@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 RelayExec exe 安装脚本（Server / Agent 通用）
 
@@ -24,7 +24,7 @@ param(
     [string]$AdminPassword = "",
     [string]$EnrollSecret = "",
     [string]$RelayUrl = "",
-    [string]$PathAllow = "D:\TIS,D:\Relay",
+    [string]$PathAllow = "",
     [ValidateSet("task", "service")]
     [string]$Mode = "task",
     [switch]$NoRegister,
@@ -124,6 +124,11 @@ if ($isServer) {
     }
     if (-not (Test-Path $relayYaml)) {
         $hash = Get-Sha256 $AdminPassword
+        if ($allowList.Count -eq 0) {
+            $pathBlock = "pathAllow: []"
+        } else {
+            $pathBlock = "pathAllow:" + "`n" + (($allowList | ForEach-Object { "  - '$_'" }) -join "`n")
+        }
         $yaml = @"
 host: 0.0.0.0
 port: $Port
@@ -133,8 +138,7 @@ enrollSecret: "$EnrollSecret"
 adminUser: admin
 adminPasswordSha256: "$hash"
 ipAllow: []
-pathAllow:
-$($allowList | ForEach-Object { "  - '$_'" } | Out-String)
+$pathBlock
 limits:
   perClientQps: 5
   perServerConcurrency: 2

@@ -4,7 +4,6 @@ import tkinter as tk
 from tkinter import ttk
 
 DEFAULT_PORT = "10100"
-DEFAULT_PATHS = [r"D:\TIS", r"D:\Relay"]
 
 
 def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dict | None:
@@ -132,7 +131,7 @@ def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dic
             "port": int(port_text),
             "password": pw_var.get().strip(),
             "enroll": enroll_var.get().strip(),
-            "pathAllow": DEFAULT_PATHS,
+            "pathAllow": [],
         }
         threading.Thread(target=worker, args=(values,), daemon=True).start()
 
