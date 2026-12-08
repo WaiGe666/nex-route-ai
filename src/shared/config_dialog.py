@@ -30,26 +30,37 @@ def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dic
     form.pack(fill="x")
 
     port_var = tk.StringVar(value=DEFAULT_PORT)
+    user_var = tk.StringVar(value="admin")
     pw_var = tk.StringVar()
     enroll_var = tk.StringVar()
 
-    ttk.Label(form, text="监听端口").grid(row=0, column=0, sticky="w", pady=5)
-    port_entry = ttk.Entry(form, textvariable=port_var, width=18)
-    port_entry.grid(row=0, column=1, sticky="w", pady=5)
-    ttk.Label(form, text="默认 10100", foreground="#999", font=("Microsoft YaHei", 8)).grid(
-        row=0, column=2, sticky="w", padx=8
+    ttk.Label(form, text="管理员账号").grid(row=0, column=0, sticky="w", pady=5)
+    user_entry = ttk.Entry(form, textvariable=user_var, width=28)
+    user_entry.grid(row=0, column=1, columnspan=2, sticky="w", pady=5)
+    ttk.Label(form, text="默认 admin", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+        row=0, column=3, sticky="w", padx=8
     )
 
     ttk.Label(form, text="管理员密码").grid(row=1, column=0, sticky="w", pady=5)
     pw_entry = ttk.Entry(form, textvariable=pw_var, width=28, show="*")
     pw_entry.grid(row=1, column=1, columnspan=2, sticky="w", pady=5)
+    ttk.Label(form, text="至少 6 位", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+        row=1, column=3, sticky="w", padx=8
+    )
     pw_entry.focus_set()
 
-    ttk.Label(form, text="注册密钥").grid(row=2, column=0, sticky="w", pady=5)
+    ttk.Label(form, text="监听端口").grid(row=2, column=0, sticky="w", pady=5)
+    port_entry = ttk.Entry(form, textvariable=port_var, width=18)
+    port_entry.grid(row=2, column=1, sticky="w", pady=5)
+    ttk.Label(form, text="默认 10100", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+        row=2, column=2, sticky="w", padx=8
+    )
+
+    ttk.Label(form, text="注册密钥").grid(row=3, column=0, sticky="w", pady=5)
     enroll_entry = ttk.Entry(form, textvariable=enroll_var, width=28)
-    enroll_entry.grid(row=2, column=1, columnspan=2, sticky="w", pady=5)
+    enroll_entry.grid(row=3, column=1, columnspan=2, sticky="w", pady=5)
     ttk.Label(form, text="留空自动生成", foreground="#999", font=("Microsoft YaHei", 8)).grid(
-        row=2, column=3, sticky="w", padx=8
+        row=3, column=3, sticky="w", padx=8
     )
 
     btns = ttk.Frame(frame)
@@ -72,6 +83,7 @@ def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dic
 
     def set_busy(busy: bool) -> None:
         state_flag = "disabled" if busy else "normal"
+        user_entry.configure(state=state_flag)
         port_entry.configure(state=state_flag)
         pw_entry.configure(state=state_flag)
         enroll_entry.configure(state=state_flag)
@@ -121,15 +133,24 @@ def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dic
         if not port_text.isdigit() or not (1 <= int(port_text) <= 65535):
             log("[错误] 端口必须是 1-65535 的数字")
             return
-        if not pw_var.get().strip():
+        user = user_var.get().strip()
+        if not user:
+            log("[错误] 管理员账号不能为空")
+            return
+        password = pw_var.get().strip()
+        if not password:
             log("[错误] 请填写管理员密码")
+            return
+        if len(password) < 6:
+            log("[错误] 密码至少 6 位")
             return
         start_btn.configure(text="安装中...")
         set_busy(True)
-        log(f"开始安装（端口 {port_text}）...")
+        log(f"开始安装（账号 {user}，端口 {port_text}）...")
         values = {
+            "user": user,
             "port": int(port_text),
-            "password": pw_var.get().strip(),
+            "password": password,
             "enroll": enroll_var.get().strip(),
             "pathAllow": [],
         }

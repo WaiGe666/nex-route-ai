@@ -41,7 +41,7 @@ def _msg(text: str, title: str = "RelayExec") -> None:
         print(text)
 
 
-def _write_config(port: int, password: str, enroll: str, paths: list[str]) -> None:
+def _write_config(port: int, user: str, password: str, enroll: str, paths: list[str]) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     cfg = {
         "host": "0.0.0.0",
@@ -49,7 +49,7 @@ def _write_config(port: int, password: str, enroll: str, paths: list[str]) -> No
         "syncWaitSeconds": 20,
         "enrollEnabled": True,
         "enrollSecret": enroll,
-        "adminUser": "admin",
+        "adminUser": user,
         "adminPasswordSha256": hashlib.sha256(password.encode()).hexdigest(),
         "ipAllow": [],
         "pathAllow": paths,
@@ -60,13 +60,13 @@ def _write_config(port: int, password: str, enroll: str, paths: list[str]) -> No
     (DATA_DIR / "clients.yaml").write_text("clients: {}\n", encoding="utf-8")
 
 
-def _write_first_install(password: str, enroll: str, port: int) -> None:
+def _write_first_install(password: str, enroll: str, port: int, user: str = "admin") -> None:
     try:
         text = (
             "RelayExec 首次安装信息\n"
             "======================\n"
             f"面板地址：http://127.0.0.1:{port}/admin/\n"
-            f"账号：admin\n"
+            f"账号：{user}\n"
             f"密码：{password}\n"
             f"注册密钥：{enroll}\n\n"
             "本文件含明文密码，仅限本机保管。\n"
@@ -112,6 +112,7 @@ def _run_foreground() -> None:
 def _do_install(values: dict, log) -> dict:
     """在窗口的后台线程里执行安装；失败回滚后抛出。"""
     port = int(values["port"])
+    user = values.get("user") or "admin"
     password = values["password"]
     enroll = (values.get("enroll") or "").strip() or secrets.token_hex(12)
     paths = values.get("pathAllow") or []
@@ -121,7 +122,7 @@ def _do_install(values: dict, log) -> dict:
 
     try:
         log("[1/5] 写入配置 relay.yaml ...")
-        _write_config(port, password, enroll, paths)
+        _write_config(port, user, password, enroll, paths)
 
         log("[2/5] 注册 Windows 服务 RelayExecServer ...")
         service.install_service(SERVICE_NAME, EXE_NAME)
@@ -131,9 +132,9 @@ def _do_install(values: dict, log) -> dict:
             raise RuntimeError("服务已注册，但 30 秒内 healthz 无响应")
 
         log("[4/5] 写入首次安装信息 ...")
-        _write_first_install(password, enroll, port)
+        _write_first_install(password, enroll, port, user)
         log("[5/5] 完成")
-        return {"port": port, "password": password}
+        return {"port": port, "password": password, "user": user}
     except Exception:
         # 一体化回滚：删服务 + 删刚生成的配置，恢复到安装前
         try:
@@ -186,7 +187,8 @@ def _reset_password() -> None:
     )
     enroll = cfg.get("enrollSecret", "")
     port = int(cfg.get("port") or 10100)
-    _write_first_install(password, enroll, port)
+    user = cfg.get("adminUser") or "admin"
+    _write_first_install(password, enroll, port, user)
     try:
         service.restart_service(SERVICE_NAME)
     except Exception as exc:  # noqa: BLE001
