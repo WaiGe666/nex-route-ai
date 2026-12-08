@@ -20,6 +20,7 @@ DEFAULT_ADMIN_SHA256 = "cece6ab64755539292bf7999fc0f4c364da9bfd02e98e667999ba606
 _DEFAULT_RELAY = {
     "host": "0.0.0.0",
     "port": 10100,
+    "publicUrl": "",
     "globalEnabled": True,
     "adminUser": "admin",
     "adminPasswordSha256": DEFAULT_ADMIN_SHA256,

@@ -31,6 +31,9 @@ class TlsConfig(BaseModel):
 class RelayConfig(BaseModel):
     host: str = "0.0.0.0"
     port: int = 10100
+    # 对外访问地址（生成接入包用），例如 http://120.55.95.176:10100
+    # 为空时按访问面板的 Host 自动推断
+    publicUrl: str = ""
     globalEnabled: bool = True
     adminUser: str = "admin"
     adminPasswordSha256: str = ""

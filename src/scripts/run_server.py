@@ -46,6 +46,7 @@ def _write_config(port: int, user: str, password: str, enroll: str, paths: list[
     cfg = {
         "host": "0.0.0.0",
         "port": port,
+        "publicUrl": "",
         "syncWaitSeconds": 20,
         "enrollEnabled": True,
         "enrollSecret": enroll,

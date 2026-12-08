@@ -162,6 +162,66 @@ def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dic
     return state
 
 
+def run_progress_window(install_fn, title: str = "RelayExec Agent") -> dict:
+    """只显示进度的安装窗口：自动开始，install_fn(log) -> info。"""
+    import tkinter as tk
+    from tkinter import ttk
+
+    state: dict = {"ok": False, "error": "", "info": None}
+    root = tk.Tk()
+    root.title(f"{title} - 安装")
+    root.resizable(False, False)
+    root.geometry("560x400")
+
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill="both", expand=True)
+
+    ttk.Label(frame, text=title, font=("Microsoft YaHei", 15, "bold")).pack(anchor="w")
+    ttk.Label(frame, text="正在安装，请稍候...", foreground="#666").pack(anchor="w", pady=(2, 10))
+
+    log_box = tk.Text(frame, height=13, font=("Consolas", 9), bg="#0f172a", fg="#d1e7ff", relief="flat")
+    log_box.pack(fill="both", expand=True)
+    log_box.configure(state="disabled")
+
+    close_btn = ttk.Button(frame, text="关闭", state="disabled", command=root.destroy)
+    close_btn.pack(anchor="e", pady=(8, 0))
+
+    def log(msg: str) -> None:
+        def append() -> None:
+            log_box.configure(state="normal")
+            log_box.insert("end", f"{msg}\n")
+            log_box.see("end")
+            log_box.configure(state="disabled")
+
+        root.after(0, append)
+
+    def finish() -> None:
+        if state["ok"]:
+            log("")
+            log("=" * 46)
+            log("安装成功，Agent 已在后台运行")
+            log("回中转机面板「服务器」页确认是否在线。")
+            log("=" * 46)
+        else:
+            log("")
+            log(f"[失败] {state['error']}")
+            log("详见 logs\\install.log")
+        close_btn.configure(state="normal")
+
+    def worker() -> None:
+        try:
+            state.update(ok=True, info=install_fn(log) or {})
+        except Exception as exc:  # noqa: BLE001
+            state.update(ok=False, error=str(exc))
+        finally:
+            root.after(0, finish)
+
+    threading.Thread(target=worker, daemon=True).start()
+    root.protocol("WM_DELETE_WINDOW", lambda: None)
+    root.mainloop()
+    return state
+
+
 def selftest() -> None:
     """验证 tkinter 在 exe 里可用：开窗口，1.5 秒自动关。"""
     import tkinter as tk

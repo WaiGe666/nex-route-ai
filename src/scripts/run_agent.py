@@ -1,6 +1,8 @@
 import json
 import secrets
+import socket
 import sys
+import time
 from pathlib import Path
 
 # 源码模式：把 src 和 .deps 放进 sys.path；exe 模式由 PyInstaller 处理
@@ -86,24 +88,59 @@ def _run_foreground() -> None:
     agent_main()
 
 
+def _read_cfg() -> AgentConfig:
+    return AgentConfig(**json.loads(_config_path().read_text(encoding="utf-8-sig")))
+
+
+def _wait_port(port: int, seconds: int = 30) -> bool:
+    for _ in range(seconds):
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                return True
+        except OSError:
+            time.sleep(1)
+    return False
+
+
+def _do_install(log) -> dict:
+    log("[1/5] 读取接入包 / 现有配置 ...")
+    if not _ensure_config():
+        raise RuntimeError("没有可用的配置（缺少 relay-access.json）")
+    cfg = _read_cfg()
+    log(f"     relayUrl : {cfg.relayUrl}")
+    log(f"     serverId : {cfg.serverId or '(自动注册)'}")
+
+    log("[2/5] 注册 Windows 服务 RelayExecAgent ...")
+    service.install_service(SERVICE_NAME, EXE_NAME)
+
+    log("[3/5] 启动服务 ...")
+    log("[4/5] 等待 Agent 本地接口 10101 就绪 ...")
+    if not _wait_port(int(cfg.localApiPort), 30):
+        raise RuntimeError(f"30 秒内 127.0.0.1:{cfg.localApiPort} 未监听")
+
+    log("[5/5] Agent 已启动，正在连接中转机 ...")
+    time.sleep(2)
+    return {"port": int(cfg.localApiPort)}
+
+
 def _install() -> None:
     if not service.is_admin():
         if service.elevate(["--install"]):
             return
         _message("RelayExec Agent", "需要管理员权限才能注册服务。请右键“以管理员身份运行”。")
         return
-    if not _ensure_config():
-        return
     if not service.has_winsw():
         _message("RelayExec Agent", "缺少 WinSW.exe，无法注册为 Windows 服务。")
         return
-    print("正在注册服务 RelayExecAgent ...")
-    try:
-        service.install_service(SERVICE_NAME, EXE_NAME)
-    except Exception as exc:  # noqa: BLE001
-        _message("RelayExec Agent", f"注册服务失败：\n{exc}\n\n详见 logs\\install.log")
+    if not _access_package() and not _config_path().exists():
+        _message(
+            "RelayExec Agent",
+            "未找到接入包。\n\n"
+            "请在中转机面板点「生成接入包」，把内容保存为 relay-access.json，"
+            "放到本程序所在目录，然后重新双击 RelayAgent.exe。",
+        )
         return
-    _message("RelayExec Agent", "已注册为 Windows 服务并在后台运行。\n\n看中转机面板「服务器」页确认是否在线。")
+    config_dialog.run_progress_window(_do_install)
 
 
 def main() -> None:

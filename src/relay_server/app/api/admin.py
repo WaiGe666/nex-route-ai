@@ -289,7 +289,17 @@ async def restore(name: str, request: Request) -> dict:
 
 
 def _base_url(request: Request, cfg) -> tuple[str, str]:
-    """返回 (http基址, ws基址)，优先用访问面板时的 Host。"""
+    """返回 (http基址, ws基址)。
+
+    优先用 relay.yaml 的 publicUrl（对外地址）；否则按访问面板的 Host 推断。
+    """
+    if cfg.publicUrl:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(cfg.publicUrl)
+        scheme = parsed.scheme or "http"
+        ws = "wss" if scheme == "https" else "ws"
+        return f"{scheme}://{parsed.netloc}", f"{ws}://{parsed.netloc}"
     host = (request.headers.get("host") or request.url.hostname or "127.0.0.1").split(":")[0]
     port = cfg.port
     scheme = "https" if cfg.tls.enabled else "http"
