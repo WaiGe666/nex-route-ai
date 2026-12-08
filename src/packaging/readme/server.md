@@ -50,6 +50,16 @@ publicUrl: "http://<中转机公网IP>:10100"
 
 粘到 Cursor / Claude Desktop 的 `mcpServers` 即可。
 
+## 日常脚本（bin 目录）
+
+| 脚本 | 作用 |
+|---|---|
+| `bin\重启.bat` | 停服务 → 启动 → 等 Running |
+| `bin\停止.bat` | 只停服务 |
+| `bin\卸载.bat` | 删服务 + 删配置，回到"刚解压"状态 |
+
+三个脚本都会自动请求管理员权限。
+
 ## 常用命令
 
 | 命令 | 作用 |

@@ -28,7 +28,7 @@
                                                        "to":  "requirements.txt"
                                                    }
                                                ],
-                                     "bats":  "",
+                                     "bats":  "packaging/bin/server",
                                      "readme":  "packaging/readme/server.md"
                                  },
                       "agent":  {
@@ -56,7 +56,7 @@
                                                       "to":  "requirements-browser.txt"
                                                   }
                                               ],
-                                    "bats":  "",
+                                    "bats":  "packaging/bin/agent",
                                     "readme":  "packaging/readme/agent.md"
                                 },
                       "console":  {

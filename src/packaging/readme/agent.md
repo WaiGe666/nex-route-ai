@@ -23,6 +23,16 @@ RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 b
 
 双击时会用 json 覆盖 `relayUrl` 和 `agentSecret`，并重新注册。
 
+## 日常脚本（bin 目录）
+
+| 脚本 | 作用 |
+|---|---|
+| `bin\重启.bat` | 停服务 → 启动 → 等 Running |
+| `bin\停止.bat` | 只停服务 |
+| `bin\卸载.bat` | 删服务 + 删配置/Chrome profile，回到"刚解压"状态 |
+
+三个脚本都会自动请求管理员权限。
+
 ## 常用命令
 
 | 命令 | 作用 |
