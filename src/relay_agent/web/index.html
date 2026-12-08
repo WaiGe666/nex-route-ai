@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RelayExec Agent</title>
+<style>
+:root{--pri:#409EFF;--ok:#67C23A;--warn:#E6A23C;--err:#F56C6C;--ink:#1f2d3d;--muted:#909399;--line:#e4e7ed;--bg:#f4f6fa;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 "Microsoft YaHei",-apple-system,sans-serif;background:var(--bg);color:#303133}
+.hidden{display:none!important}
+#login{max-width:380px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px;box-shadow:0 10px 30px rgba(31,45,61,.08)}
+#login h1{margin:0 0 4px;font-size:20px;color:var(--ink)}
+#login p{margin:0 0 20px;color:var(--muted);font-size:13px}
+#login label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
+#login input{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px}
+.err{color:var(--err);font-size:12px;min-height:18px;margin-top:8px}
+#app{display:flex;min-height:100vh}
+aside{width:200px;background:var(--ink);color:#c8d3de;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.brand{padding:22px 18px;font-size:16px;font-weight:700;color:#fff}
+.brand small{display:block;font-size:11px;color:#8296a8;font-weight:400;margin-top:2px}
+nav{display:flex;flex-direction:column;padding:8px}
+nav button{border:0;background:transparent;color:#c8d3de;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer;font-size:13px}
+nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+nav button.active{background:var(--pri);color:#fff}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+header.top{height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 22px;gap:12px;position:sticky;top:0;z-index:5}
+header.top h2{margin:0;font-size:16px;color:var(--ink)}
+header.top .sub{font-size:12px;color:var(--muted)}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 12px;font-size:12px;background:#f0f2f5;color:#606266}
+.chip.ok{background:#f0f9eb;color:var(--ok)}
+.chip.off{background:#fef0f0;color:var(--err)}
+.content{padding:20px;flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:13px;color:#606266}
+.btn:hover{border-color:var(--pri);color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.danger{background:var(--err);border-color:var(--err);color:#fff}
+.btn.sm{padding:4px 10px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:13px;font-family:inherit;background:#fff;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--pri)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card .cap{font-size:12px;color:var(--muted)}
+.card .val{font-size:22px;font-weight:700;color:var(--ink);margin-top:6px;word-break:break-all}
+.card .desc{font-size:11px;color:#a8b3c0;margin-top:4px}
+h3.sec{margin:0 0 12px;font-size:14px;color:var(--ink)}
+table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;font-size:13px;border-bottom:1px solid #f2f4f7;vertical-align:middle}
+th{background:#fafbfc;color:var(--muted);font-weight:600;font-size:12px}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#f8fbff}
+.mono{font-family:Consolas,monospace;font-size:12px}
+.badge{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11px;color:#fff}
+.badge.on{background:var(--ok)}.badge.off{background:#c0c4cc}.badge.fail{background:var(--err)}
+.hint{color:var(--muted);font-size:12px}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.toolbar .grow{flex:1}
+.empty{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:40px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:6px}
+pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:420px;overflow:auto;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.pager{display:flex;align-items:center;gap:12px;margin-top:12px;justify-content:flex-end}
+/* 权限胶囊 */
+.perm-grid{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--pri);border-radius:20px;padding:7px 14px;cursor:pointer;font-size:13px;color:#303133;background:#fff;user-select:none}
+.pill.off{border-color:#dcdfe6;color:#909399;background:#f7f8fa}
+.pill .dot{width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;color:#fff;background:var(--pri)}
+.pill.off .dot{background:#c0c4cc}
+.perm-row{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
+.perm-row .label{width:90px;flex:0 0 auto;color:var(--muted);font-size:13px;padding-top:8px}
+.perm-row .body{flex:1}
+.risk{font-size:11px;color:var(--warn);margin-left:4px}
+#mask{position:fixed;inset:0;background:rgba(15,23,36,.5);display:none;align-items:center;justify-content:center;z-index:20}
+#dlg{background:#fff;border-radius:14px;padding:22px;width:680px;max-width:94vw;max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+#dlg h3{margin:0 0 6px;font-size:16px}
+#toast{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:8px;z-index:30}
+.toast{background:#fff;border-left:4px solid var(--ok);box-shadow:0 8px 24px rgba(0,0,0,.12);border-radius:8px;padding:10px 16px;font-size:13px}
+.toast.err{border-left-color:var(--err)}
+@media(max-width:1000px){.cards{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>RelayExec Agent</h1>
+  <p>目标机本地管理面板</p>
+  <div id="loginForm">
+    <label>用户名</label><input id="u" value="admin" autocomplete="username"/>
+    <label>密码</label><input id="p" type="password" autocomplete="current-password"/>
+    <div class="err" id="loginErr"></div>
+    <button class="btn pri" style="width:100%;margin-top:6px" onclick="doLogin()">登录</button>
+  </div>
+  <div id="bootForm" class="hidden">
+    <p>首次使用，先设置管理员密码（至少 6 位）</p>
+    <label>用户名</label><input id="bu" value="admin"/>
+    <label>密码</label><input id="bp" type="password"/>
+    <label>确认密码</label><input id="bp2" type="password"/>
+    <div class="err" id="bootErr"></div>
+    <button class="btn pri" style="width:100%;margin-top:6px" onclick="doBootstrap()">设置并进入</button>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <aside>
+    <div class="brand">RelayExec<small>目标机 Agent</small></div>
+    <nav id="nav"></nav>
+    <div style="margin-top:auto;padding:16px 18px;font-size:11px;color:#6b7d8f">v1.0</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div><h2 id="pageTitle">概览</h2><div class="sub" id="pageSub">连接状态与本机概况</div></div>
+      <div class="spacer"></div>
+      <span class="chip" id="connChip">连接：-</span>
+      <button class="btn sm" onclick="refresh()">刷新</button>
+      <button class="btn sm" onclick="logout()">退出</button>
+    </header>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+<div id="mask"><div id="dlg"></div></div>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const S={page:'overview',token:localStorage.getItem('agent-admin-token')||'',records:[],ov:{},perms:{},db:{},recPage:1};
+const PAGES={
+  overview:['概览','连接状态与本机概况'],
+  records:['执行记录','AI 每次调用工具的记录'],
+  perms:['权限','按操作类型开关（中继侧还有一层）'],
+  settings:['设置','数据库连接与本机信息'],
+};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtTime=ts=>ts?new Date(ts*1000).toLocaleString('zh-CN',{hour12:false}):'-';
+function toast(m,e){const d=document.createElement('div');d.className='toast'+(e?' err':'');d.textContent=m;$('#toast').appendChild(d);setTimeout(()=>d.remove(),3000);}
+function modal(html){$('#dlg').innerHTML=html;$('#mask').style.display='flex';}
+function closeModal(){$('#mask').style.display='none';}
+$('#mask').addEventListener('click',e=>{if(e.target.id==='mask')closeModal();});
+
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json','X-Agent-Token':S.token}});
+  if(r.status===401){logout();throw new Error('登录已失效');}
+  const t=await r.text();let d;try{d=JSON.parse(t)}catch(e){d=t}
+  if(!r.ok)throw new Error((d&&d.detail)||t||('HTTP '+r.status));
+  return d;
+}
+async function doLogin(){
+  $('#loginErr').textContent='';
+  const r=await fetch('/admin/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:$('#u').value,password:$('#p').value})});
+  if(r.status===400){$('#loginForm').classList.add('hidden');$('#bootForm').classList.remove('hidden');return;}
+  if(!r.ok){$('#loginErr').textContent='用户名或密码错误';return;}
+  const d=await r.json();setToken(d.token);enter();
+}
+async function doBootstrap(){
+  $('#bootErr').textContent='';
+  if($('#bp').value!==$('#bp2').value){$('#bootErr').textContent='两次密码不一致';return;}
+  const r=await fetch('/admin/api/bootstrap',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({username:$('#bu').value,password:$('#bp').value})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){$('#bootErr').textContent=(d&&d.detail)||'设置失败';return;}
+  setToken(d.token);enter();
+}
+function setToken(t){S.token=t;localStorage.setItem('agent-admin-token',t);}
+function logout(){S.token='';localStorage.removeItem('agent-admin-token');$('#app').classList.add('hidden');$('#login').classList.remove('hidden');}
+async function enter(){
+  $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+  buildNav();await refresh();render();
+  setInterval(()=>{if($('#mask').style.display==='flex')return;refresh().then(()=>{if(S.page==='overview')render();});},5000);
+}
+function buildNav(){
+  $('#nav').innerHTML=Object.entries(PAGES).map(([k,[t]])=>`<button class="${S.page===k?'active':''}" onclick="go('${k}')">${t}</button>`).join('');
+}
+function go(p){S.page=p;buildNav();const [t,s]=PAGES[p];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;render();}
+async function refresh(){
+  try{
+    const [ov,pm,db]=await Promise.all([api('/admin/api/overview'),api('/admin/api/permissions'),api('/admin/api/database')]);
+    S.ov=ov;S.perms=pm;S.db=db;
+    const chip=$('#connChip');chip.textContent='连接：'+(ov.connected?'已连中继':'未连接');chip.className='chip '+(ov.connected?'ok':'off');
+  }catch(e){}
+}
+function render(){
+  const [t,s]=PAGES[S.page];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;
+  ({overview:renderOverview,records:renderRecords,perms:renderPerms,settings:renderSettings}[S.page]||renderOverview)();
+}
+/* ---------- overview ---------- */
+function renderOverview(){
+  const o=S.ov;
+  $('#content').innerHTML=`
+  <div class="cards">
+    <div class="card"><div class="cap">中继连接</div><div class="val" style="color:${o.connected?'var(--ok)':'var(--err)'}">${o.connected?'已连接':'未连接'}</div><div class="desc">${esc(o.relayUrl||'')}</div></div>
+    <div class="card"><div class="cap">serverId</div><div class="val mono" style="font-size:15px">${esc(o.serverId||'-')}</div><div class="desc">中继分配的机器标识</div></div>
+    <div class="card"><div class="cap">执行记录</div><div class="val">${o.records??0}</div><div class="desc">本地保留最近 2000 条</div></div>
+    <div class="card"><div class="cap">数据库</div><div class="val" style="font-size:16px">${o.databaseConfigured?'已配置':'未配置'}</div><div class="desc">在「设置」里填连接串</div></div>
+  </div>
+  <div class="card">
+    <h3 class="sec">最近执行</h3>
+    <div id="recent">加载中…</div>
+  </div>`;
+  api('/admin/api/records?limit=8').then(d=>{
+    const items=d.items||[];
+    $('#recent').innerHTML=items.length?`<table><thead><tr><th>时间</th><th>ClientId</th><th>工具</th><th>摘要</th><th>状态</th><th>耗时</th></tr></thead><tbody>
+      ${items.map(r=>`<tr><td class="hint">${fmtTime(r.ts)}</td><td class="mono">${esc(r.clientId||'-')}</td>
+      <td>${esc(r.action)}</td><td class="hint">${esc((r.summary||'').slice(0,60))}</td>
+      <td><span class="badge ${r.ok?'on':'fail'}">${r.ok?'成功':'失败'}</span></td><td>${r.durationMs||0}ms</td></tr>`).join('')}
+      </tbody></table>`:`<div class="empty"><b>还没有执行记录</b>AI 调用工具后这里会显示。</div>`;
+  }).catch(e=>{$('#recent').textContent=e.message});
+}
+/* ---------- records ---------- */
+function renderRecords(){
+  const kw=($('#recQ')&&$('#recQ').value||'');
+  api('/admin/api/records?limit=500&q='+encodeURIComponent(kw)).then(d=>{
+    S.records=d.items||[];
+    const size=20,total=Math.max(1,Math.ceil(S.records.length/size));
+    const page=Math.min(S.recPage,total);
+    const items=S.records.slice((page-1)*size,page*size);
+    $('#content').innerHTML=`
+    <div class="toolbar"><input id="recQ" placeholder="搜索 ClientId / 工具 / 摘要" style="width:300px" value="${esc(kw)}" oninput="S.recPage=1;renderRecords()"/>
+      <span class="hint">共 ${S.records.length} 条</span><div class="grow"></div>
+      <button class="btn sm" onclick="renderRecords()">刷新</button></div>
+    ${S.records.length?`<table><thead><tr><th>时间</th><th>ClientId</th><th>工具</th><th>摘要</th><th>状态</th><th>耗时</th><th>操作</th></tr></thead><tbody>
+    ${items.map((r,i)=>`<tr><td class="hint" style="white-space:nowrap">${fmtTime(r.ts)}</td><td class="mono">${esc(r.clientId||'-')}</td>
+      <td>${esc(r.action)}</td><td class="hint">${esc((r.summary||'').slice(0,70))}</td>
+      <td><span class="badge ${r.ok?'on':'fail'}">${r.ok?'成功':'失败'}</span></td><td>${r.durationMs||0}ms</td>
+      <td><button class="btn sm" onclick="recDlg(${(page-1)*size+i})">详情</button></td></tr>`).join('')}
+    </tbody></table>
+    <div class="pager"><button class="btn sm" ${page<=1?'disabled':''} onclick="S.recPage=${page-1};renderRecords()">上一页</button>
+      <span class="hint">第 ${page}/${total} 页</span>
+      <button class="btn sm" ${page>=total?'disabled':''} onclick="S.recPage=${page+1};renderRecords()">下一页</button></div>`
+    :`<div class="empty"><b>还没有执行记录</b>AI 调用工具后这里会显示。</div>`}`;
+  }).catch(e=>{$('#content').innerHTML=`<div class="empty">${esc(e.message)}</div>`});
+}
+function recDlg(i){
+  const r=S.records[i];if(!r)return;
+  modal(`<h3>执行详情</h3><div class="dlg-sub mono">${esc(r.taskId||'')}</div>
+  <div class="hint">时间：${fmtTime(r.ts)} · ClientId：${esc(r.clientId||'-')} · 工具：${esc(r.action)} · 耗时：${r.durationMs||0}ms</div>
+  <label class="hint" style="display:block;margin-top:12px">摘要</label><div>${esc(r.summary||'-')}</div>
+  <label class="hint" style="display:block;margin-top:12px">结果</label><pre>${esc(r.outputPreview||(r.ok?'(无输出)':(r.error||'失败')))}</pre>
+  ${r.error?`<label class="hint" style="display:block;margin-top:8px">错误</label><pre>${esc(r.error)}</pre>`:''}
+  <div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn pri" onclick="closeModal()">关闭</button></div>`);
+}
+/* ---------- permissions ---------- */
+const PERM_GROUPS=[
+  {key:'exec',title:'命令执行',items:[['shell','执行命令'],['python','执行 Python']]},
+  {key:'files',title:'文件操作',items:[['read','读取/列目录'],['write','写入/上传'],['delete','删除文件'],['download','下载']]},
+  {key:'system',title:'系统操作',items:[['service','启停服务']]},
+  {key:'db',title:'数据库',items:[['select','SELECT'],['insert','INSERT'],['update','UPDATE'],['delete','DELETE'],['merge','MERGE'],['create','CREATE'],['alter','ALTER'],['drop','DROP'],['truncate','TRUNCATE'],['exec','EXEC'],['comment','注释']]},
+];
+function pill(on,label,onclick){
+  return `<div class="pill ${on?'':'off'}" onclick="${onclick}"><span class="dot">${on?'✓':'×'}</span>${esc(label)}</div>`;
+}
+function renderPerms(){
+  const p=S.perms.permissions||{}, sw=S.perms.switches||{};
+  const rows=PERM_GROUPS.map(g=>`<div class="perm-row">
+    <div class="label">${g.title}</div>
+    <div class="body"><div class="perm-grid">
+      ${g.items.map(([k,label])=>pill(!!(p[g.key]&&p[g.key][k]),label,`togglePerm('${g.key}','${k}')`)).join('')}
+    </div></div></div>`).join('');
+  $('#content').innerHTML=`
+  <div class="toolbar"><span class="hint">默认全开；改完点「保存」。中继侧 ClientId 的工具白名单是另一层，两层都放行才执行。</span>
+    <div class="grow"></div><button class="btn" onclick="toggleAgent()">${sw.enableAgent?'总开关：已启用（点此关闭）':'总开关：已关闭（点此启用）'}</button>
+    <button class="btn pri" onclick="savePerms()">保存</button></div>
+  <div class="card">
+    <h3 class="sec">命令 / 文件 / 系统</h3>
+    ${PERM_GROUPS.slice(0,3).map(g=>`<div class="perm-row"><div class="label">${g.title}</div><div class="body"><div class="perm-grid">
+      ${g.items.map(([k,label])=>pill(!!(p[g.key]&&p[g.key][k]),label,`togglePerm('${g.key}','${k}')`)).join('')}
+    </div></div></div>`).join('')}
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3 class="sec">数据库语句权限</h3>
+    <div class="hint" style="margin-bottom:8px">只有下面的「数据库」连接配置好、AI 通过 db_query 工具调用时才生效；直接跑 shell 里的 SQL 不受这里控制。</div>
+    <div class="perm-grid">${PERM_GROUPS[3].items.map(([k,label])=>pill(!!(p.db&&p.db[k]),label,`togglePerm('db','${k}')`)).join('')}</div>
+  </div>`;
+}
+function togglePerm(group,key){
+  const p=S.perms.permissions||{};
+  if(!p[group])p[group]={};
+  p[group][key]=!p[group][key];
+  S.perms.permissions=p;
+  renderPerms();
+}
+function toggleAgent(){
+  S.perms.switches.enableAgent=!S.perms.switches.enableAgent;
+  renderPerms();
+}
+async function savePerms(){
+  try{
+    await api('/admin/api/permissions',{method:'PUT',body:JSON.stringify(S.perms)});
+    toast('权限已保存，立即生效');await refresh();
+  }catch(e){toast(e.message,true);}
+}
+/* ---------- settings ---------- */
+function renderSettings(){
+  const db=S.db||{},ov=S.ov||{};
+  $('#content').innerHTML=`
+  <div class="card">
+    <h3 class="sec">数据库连接（SQL Server）</h3>
+    <div class="hint" style="margin-bottom:10px">连接串含密码，只保存在本机 <span class="mono">_app\\relay_agent\\config\\agent_config.json</span></div>
+    ${db.configured?`<div class="hint">当前：<span class="mono">${esc(db.preview)}</span></div>`:''}
+    <label class="hint" style="display:block;margin:10px 0 6px">连接串</label>
+    <input id="f-conn" style="width:100%" placeholder="Server=localhost;Database=TIS_HF_CAIJI;Integrated Security=True;TrustServerCertificate=True"/>
+    <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+      <button class="btn pri" onclick="saveDb()">保存</button>
+      <button class="btn" onclick="testDb()">测试连接</button>
+      <span class="hint" id="dbMsg"></span>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3 class="sec">本机信息</h3>
+    <table><tbody>
+      <tr><th style="width:160px">中继地址</th><td class="mono">${esc(ov.relayUrl||'-')}</td></tr>
+      <tr><th>serverId</th><td class="mono">${esc(ov.serverId||'-')}</td></tr>
+      <tr><th>本地接口</th><td class="mono">127.0.0.1:${esc(ov.localApiPort||'')}</td></tr>
+      <tr><th>管理员账号</th><td>${esc(ov.adminUser||'admin')}</td></tr>
+    </tbody></table>
+  </div>`;
+}
+async function saveDb(){
+  const conn=$('#f-conn').value.trim();
+  if(!conn){toast('连接串不能为空',true);return;}
+  try{await api('/admin/api/database',{method:'PUT',body:JSON.stringify({connectionString:conn})});
+    toast('已保存');await refresh();renderSettings();}catch(e){toast(e.message,true);}
+}
+async function testDb(){
+  const msg=$('#dbMsg');msg.textContent='测试中…';
+  try{const r=await api('/admin/api/database/test',{method:'POST'});
+    msg.textContent=r.success?'连接成功':('失败：'+(r.stderr||''));
+    msg.style.color=r.success?'var(--ok)':'var(--err)';
+  }catch(e){msg.textContent=e.message;msg.style.color='var(--err)';}
+}
+if(S.token)enter();
+</script>
+</body>
+</html>

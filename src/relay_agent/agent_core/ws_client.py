@@ -8,9 +8,26 @@ import websockets
 
 from relay_agent.agent_core.browser import BrowserSession
 from relay_agent.agent_core.executor import PathGuard, dispatch
+from relay_agent.agent_core.sqlexec import run_sql
 from relay_agent.agent_core.transfer import TransferManager
 from relay_agent.config.loader import Runtime
 from shared.protocol.errors import RelayError
+
+
+def _summary(action: str, data: dict) -> str:
+    if action == "exec_shell":
+        return (data.get("command") or "")[:120]
+    if action == "exec_python":
+        return (data.get("scriptContent") or "")[:120]
+    if action == "db_query":
+        return (data.get("sql") or "")[:120]
+    if action.startswith("file_"):
+        return data.get("remotePath") or data.get("transferId") or ""
+    if action == "service_control":
+        return f"{data.get('serviceName', '')} {data.get('action', '')}".strip()
+    if action.startswith("browser_"):
+        return data.get("url") or data.get("tabId") or ""
+    return ""
 
 
 class AgentClient:
@@ -98,12 +115,17 @@ class AgentClient:
         trace = msg.get("traceId") or task_id
         action = payload.get("action", "")
         data = payload.get("data") or {}
+        client_id = payload.get("clientId", "")
+        started = time.time()
+        ok = False
+        error = ""
+        preview = ""
         self.rt.tasks[task_id] = asyncio.current_task()
         await self._send(ws, "progress", {"taskId": task_id, "percent": 0, "message": "running"}, trace)
         guard = PathGuard(self.rt.config.pathAllow)
         try:
             self.rt.reload_if_changed()
-            self.rt.check(payload.get("clientId", ""), action)
+            self.rt.check(client_id, action)
             if action.startswith("browser_"):
                 result = await self.browser.handle(action, data)
             elif action == "agent_status":
@@ -111,7 +133,18 @@ class AgentClient:
                     "connected": True,
                     "serverId": self.rt.config.serverId,
                     "switches": self.rt.config.switches.model_dump(),
+                    "permissions": self.rt.config.permissions.model_dump(),
                 }
+            elif action == "db_query":
+                db = self.rt.config.database
+                kind = self.rt.check_db(data.get("sql") or "")
+                result = await run_sql(
+                    data.get("sql") or "",
+                    db.connectionString,
+                    int(data.get("timeout") or db.commandTimeout),
+                    db.maxRows,
+                )
+                result["statement"] = kind
             elif action == "file_upload_start":
                 result = self.transfers.upload_start(data)
             elif action == "file_upload_chunk":
@@ -136,6 +169,7 @@ class AgentClient:
             stdout = result.get("stdout")
             if stdout is None:
                 stdout = json.dumps(result, ensure_ascii=False)
+            preview = stdout[:200]
             await self._send(
                 ws,
                 "result",
@@ -145,19 +179,21 @@ class AgentClient:
                     "exitCode": result.get("exitCode", 0 if ok else 1),
                     "stdout": stdout,
                     "stderr": result.get("stderr", ""),
-                    "durationMs": result.get("durationMs", 0),
+                    "durationMs": result.get("durationMs", int((time.time() - started) * 1000)),
                     "pythonUsed": result.get("pythonUsed", ""),
                 },
                 trace,
             )
         except RelayError as exc:
+            error = str(exc)
             await self._send(
                 ws,
                 "result",
-                {"taskId": task_id, "success": False, "exitCode": -1, "stdout": "", "stderr": str(exc)},
+                {"taskId": task_id, "success": False, "exitCode": -1, "stdout": "", "stderr": error},
                 trace,
             )
         except asyncio.CancelledError:
+            error = "killed"
             await self._send(
                 ws,
                 "result",
@@ -165,11 +201,28 @@ class AgentClient:
                 trace,
             )
         except Exception as exc:  # noqa: BLE001
+            error = str(exc)
             await self._send(
                 ws,
                 "result",
-                {"taskId": task_id, "success": False, "exitCode": -1, "stdout": "", "stderr": str(exc)},
+                {"taskId": task_id, "success": False, "exitCode": -1, "stdout": "", "stderr": error},
                 trace,
             )
         finally:
+            try:
+                self.rt.history.add(
+                    {
+                        "ts": started,
+                        "taskId": task_id,
+                        "clientId": client_id,
+                        "action": action,
+                        "summary": _summary(action, data),
+                        "ok": ok and not error,
+                        "error": error,
+                        "durationMs": int((time.time() - started) * 1000),
+                        "outputPreview": preview,
+                    }
+                )
+            except Exception:  # noqa: BLE001
+                pass
             self.rt.tasks.pop(task_id, None)

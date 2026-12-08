@@ -1,9 +1,33 @@
+import hashlib
+import re
+import secrets
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import HTMLResponse
 
 from relay_agent.config.loader import LOG_DIR, Runtime
-from shared.protocol.config_models import AgentConfig, WhitelistEntry
+from shared.paths import resource_path
+from shared.protocol.config_models import (
+    AgentConfig,
+    DatabaseConfig,
+    Permissions,
+    Switches,
+    WhitelistEntry,
+)
+
+# 管理员网页 token（内存，8 小时）
+_TOKENS: dict[str, float] = {}
+_TOKEN_TTL = 8 * 3600
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _mask_conn(text: str) -> str:
+    return re.sub(r"(?i)(password|pwd)\s*=\s*[^;]*", r"\1=***", text or "")
 
 
 def create_app(rt: Runtime) -> FastAPI:
@@ -13,6 +37,17 @@ def create_app(rt: Runtime) -> FastAPI:
         if token != rt.config.localToken:
             raise HTTPException(status_code=401, detail="bad local token")
 
+    def check_admin(token: str) -> None:
+        exp = _TOKENS.get(token or "")
+        if not exp or exp < time.time():
+            raise HTTPException(status_code=401, detail="login required")
+
+    def issue_token() -> str:
+        token = secrets.token_hex(16)
+        _TOKENS[token] = time.time() + _TOKEN_TTL
+        return token
+
+    # ---------- 已有的本地 JSON API（给 GUI / 诊断用） ----------
     @app.get("/status")
     async def status(x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
         check(x_local_token)
@@ -21,6 +56,7 @@ def create_app(rt: Runtime) -> FastAPI:
             "serverId": rt.config.serverId,
             "relayUrl": rt.config.relayUrl,
             "switches": rt.config.switches.model_dump(),
+            "permissions": rt.config.permissions.model_dump(),
             "tasks": len(rt.tasks),
         }
 
@@ -95,5 +131,131 @@ def create_app(rt: Runtime) -> FastAPI:
             "relayConnected": rt.connected,
             "configValid": bool(rt.config.serverId and rt.config.agentSecret),
         }
+
+    # ---------- 管理员网页 ----------
+    @app.get("/admin/", response_class=HTMLResponse)
+    async def admin_page() -> HTMLResponse:
+        path = resource_path("relay_agent/web/index.html")
+        if not path.exists():
+            return HTMLResponse("<h1>panel not built</h1>", status_code=404)
+        return HTMLResponse(path.read_text(encoding="utf-8"))
+
+    @app.post("/admin/api/login")
+    async def admin_login(body: dict) -> dict:
+        if not rt.config.adminPasswordSha256:
+            raise HTTPException(status_code=400, detail="请先设置管理员密码")
+        if body.get("username") != rt.config.adminUser or _sha256(
+            body.get("password") or ""
+        ) != rt.config.adminPasswordSha256:
+            raise HTTPException(status_code=401, detail="用户名或密码错误")
+        return {"token": issue_token(), "username": rt.config.adminUser}
+
+    @app.post("/admin/api/bootstrap")
+    async def admin_bootstrap(body: dict) -> dict:
+        if rt.config.adminPasswordSha256:
+            raise HTTPException(status_code=400, detail="已设置过密码，请直接登录")
+        password = body.get("password") or ""
+        if len(password) < 6:
+            raise HTTPException(status_code=400, detail="密码至少 6 位")
+        cfg = rt.config.model_copy(deep=True)
+        cfg.adminUser = (body.get("username") or "admin").strip() or "admin"
+        cfg.adminPasswordSha256 = _sha256(password)
+        rt.update(cfg)
+        return {"token": issue_token(), "username": cfg.adminUser}
+
+    @app.post("/admin/api/logout")
+    async def admin_logout(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
+        _TOKENS.pop(x_agent_token, None)
+        return {"ok": True}
+
+    @app.get("/admin/api/overview")
+    async def admin_overview(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
+        check_admin(x_agent_token)
+        return {
+            "connected": rt.connected,
+            "serverId": rt.config.serverId,
+            "relayUrl": rt.config.relayUrl,
+            "localApiPort": rt.config.localApiPort,
+            "records": rt.history.count(),
+            "databaseConfigured": bool(rt.config.database.connectionString),
+            "adminUser": rt.config.adminUser,
+        }
+
+    @app.get("/admin/api/records")
+    async def admin_records(
+        limit: int = 200,
+        q: str = "",
+        x_agent_token: str = Header(default="", alias="X-Agent-Token"),
+    ) -> dict:
+        check_admin(x_agent_token)
+        return {"items": rt.history.list(limit, q)}
+
+    @app.get("/admin/api/permissions")
+    async def admin_get_permissions(
+        x_agent_token: str = Header(default="", alias="X-Agent-Token"),
+    ) -> dict:
+        check_admin(x_agent_token)
+        return {
+            "switches": rt.config.switches.model_dump(),
+            "permissions": rt.config.permissions.model_dump(),
+        }
+
+    @app.put("/admin/api/permissions")
+    async def admin_put_permissions(
+        body: dict,
+        x_agent_token: str = Header(default="", alias="X-Agent-Token"),
+    ) -> dict:
+        check_admin(x_agent_token)
+        cfg = rt.config.model_copy(deep=True)
+        if isinstance(body.get("switches"), dict):
+            cfg.switches = Switches(**{**cfg.switches.model_dump(), **body["switches"]})
+        if isinstance(body.get("permissions"), dict):
+            cfg.permissions = Permissions(**body["permissions"])
+        rt.update(cfg)
+        return {"ok": True}
+
+    @app.get("/admin/api/database")
+    async def admin_get_db(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
+        check_admin(x_agent_token)
+        db = rt.config.database
+        return {
+            "configured": bool(db.connectionString),
+            "preview": _mask_conn(db.connectionString),
+            "commandTimeout": db.commandTimeout,
+            "maxRows": db.maxRows,
+        }
+
+    @app.put("/admin/api/database")
+    async def admin_put_db(
+        body: dict,
+        x_agent_token: str = Header(default="", alias="X-Agent-Token"),
+    ) -> dict:
+        check_admin(x_agent_token)
+        cfg = rt.config.model_copy(deep=True)
+        cfg.database = DatabaseConfig(**{**cfg.database.model_dump(), **body})
+        rt.update(cfg)
+        return {"ok": True}
+
+    @app.post("/admin/api/database/test")
+    async def admin_test_db(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
+        check_admin(x_agent_token)
+        db = rt.config.database
+        if not db.connectionString:
+            raise HTTPException(status_code=400, detail="连接串为空")
+        from relay_agent.agent_core.sqlexec import run_sql
+
+        return await run_sql("SELECT 1 AS ok", db.connectionString, 10, 1)
+
+    @app.get("/admin/api/logs")
+    async def admin_logs(
+        lines: int = 200,
+        x_agent_token: str = Header(default="", alias="X-Agent-Token"),
+    ) -> dict:
+        check_admin(x_agent_token)
+        path = Path(LOG_DIR) / "agent.log"
+        if not path.exists():
+            return {"content": ""}
+        content = path.read_text(encoding="utf-8", errors="replace")
+        return {"content": "\n".join(content.splitlines()[-max(1, min(lines, 1000)):])}
 
     return app

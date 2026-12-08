@@ -1,3 +1,4 @@
+import hashlib
 import json
 import secrets
 import socket
@@ -102,13 +103,23 @@ def _wait_port(port: int, seconds: int = 30) -> bool:
     return False
 
 
-def _do_install(log) -> dict:
+def _do_install(values: dict, log) -> dict:
     log("[1/5] 读取接入包 / 现有配置 ...")
     if not _ensure_config():
         raise RuntimeError("没有可用的配置（缺少 relay-access.json）")
     cfg = _read_cfg()
     log(f"     relayUrl : {cfg.relayUrl}")
     log(f"     serverId : {cfg.serverId or '(自动注册)'}")
+
+    user = values.get("user") or "admin"
+    password = values.get("password") or ""
+    if password:
+        from relay_agent.config.loader import save_config
+
+        cfg.adminUser = user
+        cfg.adminPasswordSha256 = hashlib.sha256(password.encode()).hexdigest()
+        save_config(cfg)
+        log(f"     本机管理员账号：{user}（面板 127.0.0.1:10101/admin/）")
 
     log("[2/5] 注册 Windows 服务 RelayExecAgent ...")
     service.install_service(SERVICE_NAME, EXE_NAME)
@@ -132,7 +143,9 @@ def _install() -> None:
     if not service.has_winsw():
         _message("RelayExec Agent", "缺少 WinSW.exe，无法注册为 Windows 服务。")
         return
-    if not _access_package() and not _config_path().exists():
+    pkg = _access_package()
+    has_cfg = _config_path().exists()
+    if not pkg.get("relayUrl") and not has_cfg:
         _message(
             "RelayExec Agent",
             "未找到接入包。\n\n"
@@ -140,7 +153,13 @@ def _install() -> None:
             "放到本程序所在目录，然后重新双击 RelayAgent.exe。",
         )
         return
-    config_dialog.run_progress_window(_do_install)
+    relay_url = pkg.get("relayUrl") or ""
+    if not relay_url and has_cfg:
+        try:
+            relay_url = _read_cfg().relayUrl
+        except Exception:  # noqa: BLE001
+            relay_url = ""
+    config_dialog.run_agent_install_window(_do_install, relay_url)
 
 
 def main() -> None:

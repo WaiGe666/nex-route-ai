@@ -20,6 +20,7 @@ hiddenimports = collect_submodules("uvicorn") + collect_submodules("playwright")
 ]
 
 datas = collect_data_files("playwright") + [
+    (str(SRC / "relay_agent" / "web"), "relay_agent/web"),
     (str(DEPS / "typing_extensions.py"), "."),
 ]
 

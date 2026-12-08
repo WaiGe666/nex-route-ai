@@ -30,6 +30,7 @@ TOOLS: list[dict[str, Any]] = [
     {"name": "file_download_chunk", "description": "读取下载分片（base64）", "inputSchema": _obj({"transferId": _S, "chunkIndex": _I}, ["transferId", "chunkIndex"])},
     {"name": "file_download_cancel", "description": "取消下载", "inputSchema": _obj({"transferId": _S}, ["transferId"])},
     {"name": "log_tail", "description": "读取远端日志尾部", "inputSchema": _obj({"serverId": _S, "path": _S, "lines": _I}, ["serverId", "path"])},
+    {"name": "db_query", "description": "在目标机执行一条 SQL（按语句类型受 Agent 权限控制）", "inputSchema": _obj({"serverId": _S, "sql": _S, "timeout": _I}, ["serverId", "sql"])},
     {"name": "service_control", "description": "启停 Windows 服务（受系统开关）", "inputSchema": _obj({"serverId": _S, "serviceName": _S, "action": {"type": "string", "enum": ["start", "stop", "restart", "status"]}}, ["serverId", "serviceName", "action"])},
     {"name": "browser_tabs", "description": "列出目标机上已打开 Chrome 的标签页（只读）", "inputSchema": _obj({"serverId": _S}, ["serverId"])},
     {"name": "browser_open", "description": "在目标机 Chrome 中新开标签页并打开网址（只读）", "inputSchema": _obj({"serverId": _S, "url": _S}, ["serverId", "url"])},

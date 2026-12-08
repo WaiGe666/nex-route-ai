@@ -66,6 +66,49 @@ class WhitelistEntry(BaseModel):
     enable: bool = True
 
 
+class DbPermissions(BaseModel):
+    select: bool = True
+    insert: bool = True
+    update: bool = True
+    delete: bool = True
+    merge: bool = True
+    create: bool = True
+    alter: bool = True
+    drop: bool = True
+    truncate: bool = True
+    exec: bool = True
+    comment: bool = True
+
+
+class FilePermissions(BaseModel):
+    read: bool = True
+    write: bool = True
+    delete: bool = True
+    download: bool = True
+
+
+class ExecPermissions(BaseModel):
+    shell: bool = True
+    python: bool = True
+
+
+class SystemPermissions(BaseModel):
+    service: bool = True
+
+
+class Permissions(BaseModel):
+    db: DbPermissions = Field(default_factory=DbPermissions)
+    files: FilePermissions = Field(default_factory=FilePermissions)
+    exec: ExecPermissions = Field(default_factory=ExecPermissions)
+    system: SystemPermissions = Field(default_factory=SystemPermissions)
+
+
+class DatabaseConfig(BaseModel):
+    connectionString: str = ""
+    commandTimeout: int = 30
+    maxRows: int = 200
+
+
 class AgentConfig(BaseModel):
     relayUrl: str = "ws://127.0.0.1:10100/ws/agent"
     serverId: str = ""
@@ -81,3 +124,8 @@ class AgentConfig(BaseModel):
     switches: Switches = Field(default_factory=Switches)
     whitelistEnabled: bool = False
     whitelist: list[WhitelistEntry] = Field(default_factory=list)
+    adminUser: str = "admin"
+    adminPasswordSha256: str = ""
+    permissions: Permissions = Field(default_factory=Permissions)
+    database: DatabaseConfig = Field(default_factory=DatabaseConfig)
+    historyLimit: int = 2000

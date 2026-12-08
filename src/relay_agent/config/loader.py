@@ -53,6 +53,24 @@ _SWITCH_BY_ACTION = {
     "service_control": "enableSystemOp",
 }
 
+# 操作级权限：默认全开，面板可以逐项关闭
+_PERM_BY_ACTION = {
+    "exec_shell": ("exec", "shell"),
+    "exec_python": ("exec", "python"),
+    "file_list": ("files", "read"),
+    "file_stat": ("files", "read"),
+    "file_search": ("files", "read"),
+    "file_delete": ("files", "delete"),
+    "file_upload_start": ("files", "write"),
+    "file_upload_chunk": ("files", "write"),
+    "file_upload_finish": ("files", "write"),
+    "file_upload_cancel": ("files", "write"),
+    "file_download_start": ("files", "download"),
+    "file_download_chunk": ("files", "download"),
+    "file_download_cancel": ("files", "download"),
+    "service_control": ("system", "service"),
+}
+
 
 class Runtime:
     def __init__(self) -> None:
@@ -61,6 +79,9 @@ class Runtime:
         self.mtime = CONFIG_PATH.stat().st_mtime
         self.tasks: dict[str, object] = {}
         self.connected = False
+        from relay_agent.agent_core.history import HistoryStore
+
+        self.history = HistoryStore(self.config.historyLimit)
 
     def reload_if_changed(self) -> bool:
         mtime = CONFIG_PATH.stat().st_mtime
@@ -82,7 +103,21 @@ class Runtime:
         sw = _SWITCH_BY_ACTION.get(action)
         if sw and not getattr(cfg.switches, sw):
             raise RelayError(ErrorCode.E_TOOL_DENIED, f"{sw}=false")
+        perm = _PERM_BY_ACTION.get(action)
+        if perm:
+            group, key = perm
+            if not getattr(getattr(cfg.permissions, group), key):
+                raise RelayError(ErrorCode.E_TOOL_DENIED, f"permissions.{group}.{key}=false")
         if cfg.whitelistEnabled:
             hit = [w for w in cfg.whitelist if w.clientId == client_id and w.enable]
             if not hit:
                 raise RelayError(ErrorCode.E_AUTH, "client not in local whitelist")
+
+    def check_db(self, sql: str) -> str:
+        """按 SQL 首关键字校验数据库权限，返回语句类型。"""
+        from relay_agent.agent_core.sqlguard import classify
+
+        kind = classify(sql)
+        if not getattr(self.config.permissions.db, kind):
+            raise RelayError(ErrorCode.E_TOOL_DENIED, f"permissions.db.{kind}=false")
+        return kind

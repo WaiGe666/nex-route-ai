@@ -222,6 +222,112 @@ def run_progress_window(install_fn, title: str = "RelayExec Agent") -> dict:
     return state
 
 
+def run_agent_install_window(install_fn, relay_url: str, title: str = "RelayExec Agent") -> dict:
+    """Agent 安装窗口：显示中继地址，设置本机管理员账号密码，再显示进度。"""
+    import tkinter as tk
+    from tkinter import ttk
+
+    state: dict = {"ok": False, "error": "", "info": None}
+    root = tk.Tk()
+    root.title(f"{title} - 安装")
+    root.resizable(False, False)
+    root.geometry("600x470")
+
+    frame = ttk.Frame(root, padding=16)
+    frame.pack(fill="both", expand=True)
+
+    ttk.Label(frame, text=title, font=("Microsoft YaHei", 15, "bold")).pack(anchor="w")
+    ttk.Label(
+        frame,
+        text="设置本机管理账号（安装后用它在 127.0.0.1:10101/admin/ 查看执行记录和改权限）",
+        foreground="#666",
+    ).pack(anchor="w", pady=(2, 10))
+
+    form = ttk.Frame(frame)
+    form.pack(fill="x")
+
+    ttk.Label(form, text="中继地址").grid(row=0, column=0, sticky="w", pady=4)
+    ttk.Label(form, text=relay_url or "(未找到接入包)", foreground="#999").grid(
+        row=0, column=1, columnspan=2, sticky="w", padx=8
+    )
+
+    user_var = tk.StringVar(value="admin")
+    pw_var = tk.StringVar()
+    ttk.Label(form, text="管理员账号").grid(row=1, column=0, sticky="w", pady=4)
+    ttk.Entry(form, textvariable=user_var, width=24).grid(row=1, column=1, sticky="w", padx=8)
+
+    ttk.Label(form, text="管理员密码").grid(row=2, column=0, sticky="w", pady=4)
+    pw_entry = ttk.Entry(form, textvariable=pw_var, width=24, show="*")
+    pw_entry.grid(row=2, column=1, sticky="w", padx=8)
+    ttk.Label(form, text="至少 6 位", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+        row=2, column=2, sticky="w"
+    )
+    pw_entry.focus_set()
+
+    btns = ttk.Frame(frame)
+    btns.pack(fill="x", pady=(10, 8))
+    start_btn = ttk.Button(btns, text="开始安装", width=14)
+    start_btn.pack(side="left")
+
+    log_box = tk.Text(frame, height=11, font=("Consolas", 9), bg="#0f172a", fg="#d1e7ff", relief="flat")
+    log_box.pack(fill="both", expand=True)
+    log_box.configure(state="disabled")
+
+    def log(msg: str) -> None:
+        def append() -> None:
+            log_box.configure(state="normal")
+            log_box.insert("end", f"{msg}\n")
+            log_box.see("end")
+            log_box.configure(state="disabled")
+
+        root.after(0, append)
+
+    def set_busy(busy: bool) -> None:
+        start_btn.configure(state="disabled" if busy else "normal")
+
+    def finish() -> None:
+        start_btn.configure(state="normal")
+        if state["ok"]:
+            log("")
+            log("=" * 46)
+            log("安装成功，Agent 已在后台运行")
+            log("面板：http://127.0.0.1:10101/admin/")
+            log("用刚设置的账号密码登录")
+            log("=" * 46)
+            start_btn.configure(text="关闭", command=root.destroy)
+        else:
+            log("")
+            log(f"[失败] {state['error']}")
+            log("详见 _app\\logs\\install.log")
+            start_btn.configure(text="重试", command=on_start)
+
+    def worker(values: dict) -> None:
+        try:
+            state.update(ok=True, info=install_fn(values, log) or {})
+        except Exception as exc:  # noqa: BLE001
+            state.update(ok=False, error=str(exc))
+        finally:
+            root.after(0, finish)
+
+    def on_start() -> None:
+        user = user_var.get().strip()
+        password = pw_var.get().strip()
+        if not user:
+            log("[错误] 管理员账号不能为空")
+            return
+        if len(password) < 6:
+            log("[错误] 密码至少 6 位")
+            return
+        start_btn.configure(text="安装中...", state="disabled")
+        log("开始安装 ...")
+        threading.Thread(target=worker, args=({"user": user, "password": password},), daemon=True).start()
+
+    start_btn.configure(command=on_start)
+    root.protocol("WM_DELETE_WINDOW", root.destroy)
+    root.mainloop()
+    return state
+
+
 def selftest() -> None:
     """验证 tkinter 在 exe 里可用：开窗口，1.5 秒自动关。"""
     import tkinter as tk
