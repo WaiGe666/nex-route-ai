@@ -6,7 +6,7 @@ DEFAULT_PORT = "10100"
 DEFAULT_PATHS = r"D:\TIS,D:\Relay"
 
 
-def ask_config(exe_title: str = "RelayExec 中继平台") -> dict | None:
+def ask_config(exe_title: str = "RelayExec 中继平台", auto_close_ms: int = 0) -> dict | None:
     """弹出配置窗口，返回 {port,password,enroll,pathAllow}；取消返回 None。"""
     result: dict = {}
 
@@ -14,6 +14,8 @@ def ask_config(exe_title: str = "RelayExec 中继平台") -> dict | None:
     root.title(f"{exe_title} - 安装")
     root.resizable(False, False)
     root.geometry("460x300")
+    if auto_close_ms:
+        root.after(auto_close_ms, root.destroy)
 
     frame = ttk.Frame(root, padding=18)
     frame.pack(fill="both", expand=True)

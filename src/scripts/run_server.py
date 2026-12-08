@@ -207,6 +207,12 @@ def _reset_password() -> None:
 
 def main() -> None:
     args = sys.argv[1:]
+    if "--test-tk" in args:
+        from shared import config_dialog
+
+        values = config_dialog.ask_config(auto_close_ms=1500)
+        print(f"tk ok, values={values}")
+        return
     if "--service" in args or "--run" in args:
         _run_foreground()
         return
