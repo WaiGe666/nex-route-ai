@@ -90,11 +90,14 @@ async def overview(request: Request) -> dict:
     _auth(request)
     ctx = _ctx(request)
     items = ctx.tasks.list()
+    today_start = time.mktime(time.strptime(time.strftime("%Y-%m-%d"), "%Y-%m-%d"))
     return {
         "agentsOnline": sum(1 for sid in ctx.hub.conns if ctx.hub.online(sid)),
         "agentsTotal": len(ctx.settings.servers),
         "tasksTotal": len(items),
         "tasksFailed": len([i for i in items if i["status"] == "failed"]),
+        "tasksToday": len([i for i in items if i.get("createdAt", 0) >= today_start]),
+        "tasksRunning": len([i for i in items if i["status"] in ("running", "pending")]),
     }
 
 
@@ -143,6 +146,7 @@ async def update_server(server_id: str, request: Request) -> dict:
             "name": body.get("name", cur.get("name", "")),
             "projectTag": body.get("projectTag", cur.get("projectTag", "")),
             "enable": bool(body.get("enable", cur.get("enable", True))),
+            "note": body.get("note", cur.get("note", "")),
         }
     )
     if body.get("agentSecret"):

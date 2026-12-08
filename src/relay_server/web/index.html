@@ -26,7 +26,6 @@ nav{display:flex;flex-direction:column;padding:8px}
 nav button{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:#c8d3de;text-align:left;padding:11px 14px;border-radius:8px;cursor:pointer;font-size:13px}
 nav button:hover{background:rgba(255,255,255,.07);color:#fff}
 nav button.active{background:var(--pri);color:#fff}
-nav button .dot{width:6px;height:6px;border-radius:50%;background:#67C23A;margin-left:auto}
 .side-foot{margin-top:auto;padding:16px 20px;font-size:11px;color:#6b7d8f}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 header.top{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:12px;position:sticky;top:0;z-index:5}
@@ -40,6 +39,7 @@ header.top .spacer{flex:1}
 /* generic */
 .btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:13px;color:#606266}
 .btn:hover{border-color:var(--pri);color:var(--pri)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
 .btn.pri:hover{background:#66b1ff;color:#fff}
 .btn.danger{background:var(--err);border-color:var(--err);color:#fff}
@@ -56,6 +56,7 @@ label.field{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
 .card .cap{font-size:12px;color:var(--muted)}
 .card .val{font-size:24px;font-weight:700;color:var(--ink);margin-top:6px;word-break:break-all}
+.card .desc{font-size:11px;color:#a8b3c0;margin-top:4px}
 .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-bottom:16px}
 h3.sec{margin:0 0 12px;font-size:14px;color:var(--ink)}
 table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -72,15 +73,28 @@ pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:
 .code{background:#f6f8fa;border:1px solid var(--line);border-radius:8px;padding:12px;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#24292f}
 .hint{color:var(--muted);font-size:12px}
 .row{display:flex;gap:12px}.row>*{flex:1}
+.pager{display:flex;align-items:center;gap:12px;margin-top:12px;justify-content:flex-end}
 /* modal / toast */
 #mask{position:fixed;inset:0;background:rgba(15,23,36,.5);display:none;align-items:center;justify-content:center;z-index:20}
-#dlg{background:#fff;border-radius:14px;padding:22px;width:520px;max-width:92vw;max-height:86vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+#dlg{background:#fff;border-radius:14px;padding:22px;width:640px;max-width:94vw;max-height:88vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.2)}
 #dlg h3{margin:0 0 6px;font-size:16px;color:var(--ink)}
 #dlg .dlg-sub{color:var(--muted);font-size:12px;margin-bottom:6px}
 #dlg .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
 #toast{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:8px;z-index:30}
 .toast{background:#fff;border-left:4px solid var(--ok);box-shadow:0 8px 24px rgba(0,0,0,.12);border-radius:8px;padding:10px 16px;font-size:13px;color:#303133;min-width:200px}
 .toast.err{border-left-color:var(--err)}
+/* 服务器卡片（ClientId 弹窗） */
+.srv-card{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:#fff}
+.srv-card:hover{border-color:var(--pri)}
+.srv-card.sel{border-color:var(--pri);background:#f2f8ff}
+.srv-card b{font-size:13px;color:var(--ink)}
+.srv-card .meta{font-size:11px;color:var(--muted);margin-top:2px}
+/* 工具分组 */
+.tgroup{border:1px solid var(--line);border-radius:9px;margin-bottom:8px;overflow:hidden}
+.tgroup-head{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#fafbfc;font-size:13px}
+.tgroup-head b{color:var(--ink)}
+.tool-list{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 10px;padding:8px 12px 12px}
+.tool-list label{display:flex;align-items:center;gap:6px;font-size:12px;color:#606266}
 .checks{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px}
 .checks label{display:flex;align-items:center;gap:6px;font-size:12px;color:#606266}
 @media(max-width:1100px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
@@ -100,7 +114,7 @@ pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:
   <aside>
     <div class="brand">RelayExec<small>中继管理平台</small></div>
     <nav id="nav"></nav>
-    <div class="side-foot">v1.0 · 文件化配置</div>
+    <div class="side-foot">v1.1.0 · 文件化配置</div>
   </aside>
   <div class="main">
     <header class="top">
@@ -122,16 +136,37 @@ pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:
 const $=s=>document.querySelector(s);
 const tok=()=>sessionStorage.getItem('relay-admin-token')||'';
 const H=()=>({'Content-Type':'application/json','X-Admin-Token':tok()});
-const S={page:'overview',servers:[],clients:[],tools:[],tasks:[],settings:{},overview:{},logsType:'relay'};
+const S={page:'overview',servers:[],clients:[],tools:[],tasks:[],settings:{},overview:{},logsType:'relay',srvPage:1,cliPage:1,taskPage:1};
 const PAGES={
   overview:['概览','运行状态与接入概况'],
-  servers:['服务器','Agent 首次连接后自动生成 serverId'],
-  clients:['ClientId','必须先添加，AI 客户端才能调用'],
-  tasks:['任务','执行记录与实时状态'],
-  logs:['日志','运行 / 审计 / 安全'],
-  backups:['配置备份','变更自动备份与回滚'],
+  servers:['服务器','已接入的目标机：名称、IP、在线状态'],
+  clients:['客户端（ClientId）','AI 客户端的账号与权限'],
+  tasks:['执行记录','AI 每次调用工具的记录'],
+  logs:['运行日志','运行 / 审计 / 安全日志'],
+  backups:['配置备份','改配置前的自动备份与回滚'],
 };
+const NAV=[['overview','概览'],['servers','服务器'],['clients','客户端'],['tasks','执行记录'],['logs','运行日志'],['backups','配置备份']];
+const TOOL_GROUPS=[
+  {name:'服务器查询',tools:{list_servers:'列出服务器',agent_status:'查看状态'}},
+  {name:'命令执行',tools:{exec_shell:'执行命令',exec_python:'执行 Python'}},
+  {name:'任务管理',tools:{task_status:'查状态',task_output:'读输出',task_kill:'终止任务'}},
+  {name:'文件操作',tools:{file_list:'列目录',file_stat:'查信息',file_search:'搜索',file_delete:'删除文件',file_upload_start:'上传-开始',file_upload_chunk:'上传-分片',file_upload_finish:'上传-完成',file_upload_cancel:'上传-取消',file_download_start:'下载-开始',file_download_chunk:'下载-分片',file_download_cancel:'下载-取消'}},
+  {name:'日志与服务',tools:{log_tail:'读日志',service_control:'启停服务'}},
+  {name:'浏览器',tools:{browser_tabs:'列出标签页',browser_open:'打开网址',browser_navigate:'跳转',browser_snapshot:'元素树',browser_get_text:'取文本',browser_screenshot:'截图',browser_close:'关闭标签页',browser_bookmarks:'收藏夹',browser_history:'历史记录'}},
+];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtTime=ts=>ts?new Date(ts*1000).toLocaleString('zh-CN',{hour12:false}):'-';
+function fmtAgo(ts){
+  if(!ts) return '-';
+  const s=Math.round(Date.now()/1000-ts);
+  if(s<60) return '刚刚';
+  if(s<3600) return Math.round(s/60)+' 分钟前';
+  if(s<86400) return Math.round(s/3600)+' 小时前';
+  return fmtTime(ts);
+}
+function srvName(id){const s=S.servers.find(x=>x.serverId===id);return s?esc(s.name||s.serverId):esc(id);}
+function toolLabel(n){for(const g of TOOL_GROUPS) if(g.tools[n]) return g.tools[n];return n;}
+function toolDesc(n){const t=S.tools.find(x=>x.name===n);return t?t.description:n;}
 function toast(msg,isErr){const d=document.createElement('div');d.className='toast'+(isErr?' err':'');d.textContent=msg;$('#toast').appendChild(d);setTimeout(()=>d.remove(),3200);}
 function maskOpen(){return $('#mask').style.display==='flex';}
 function modal(html){$('#dlg').innerHTML=html;$('#mask').style.display='flex';}
@@ -159,11 +194,10 @@ function logout(){sessionStorage.removeItem('relay-admin-token');$('#app').class
 async function enter(){
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
   buildNav();await loadAll();render();
-  setInterval(()=>{ if(maskOpen())return; refreshCore().then(()=>render(false)); },5000);
+  setInterval(()=>{ if(maskOpen())return; refreshCore().then(()=>{ if(S.page==='overview') render(); }); },5000);
 }
 function buildNav(){
-  const items=[['overview','概览'],['servers','服务器'],['clients','ClientId'],['tasks','任务'],['logs','日志'],['backups','配置备份']];
-  $('#nav').innerHTML=items.map(([k,t])=>`<button data-page="${k}" class="${S.page===k?'active':''}" onclick="go('${k}')">${t}</button>`).join('');
+  $('#nav').innerHTML=NAV.map(([k,t])=>`<button data-page="${k}" class="${S.page===k?'active':''}" onclick="go('${k}')">${t}</button>`).join('');
 }
 function go(page){S.page=page;buildNav();const [t,s]=PAGES[page];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;refreshCore().then(render);}
 async function loadAll(){
@@ -183,35 +217,43 @@ function render(){const [t,s]=PAGES[S.page];$('#pageTitle').textContent=t;$('#pa
   const chip=$('#enrollChip');chip.textContent='注册：'+(on?'开放':'已关闭');chip.className='chip '+(on?'ok':'off');
   ({overview:renderOverview,servers:renderServers,clients:renderClients,tasks:renderTasks,logs:renderLogs,backups:renderBackups}[S.page]||renderOverview)();
 }
+function paged(list,page){const size=20;const total=Math.max(1,Math.ceil(list.length/size));const p=Math.min(Math.max(1,page),total);return {items:list.slice((p-1)*size,p*size),page:p,total};}
+function pager(key,page,total){
+  if(total<=1) return '';
+  return `<div class="pager"><button class="btn sm" ${page<=1?'disabled':''} onclick="S.${key}=${page-1};render()">上一页</button>
+    <span class="hint">第 ${page}/${total} 页</span>
+    <button class="btn sm" ${page>=total?'disabled':''} onclick="S.${key}=${page+1};render()">下一页</button></div>`;
+}
+function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('已复制'),()=>toast('复制失败',true));}
 /* ---------- overview ---------- */
 function renderOverview(){
   const o=S.overview, on=S.servers.filter(x=>x.online).length;
   const host=location.host;
   $('#content').innerHTML=`
   <div class="cards">
-    <div class="card"><div class="cap">在线 Agent</div><div class="val">${on}</div></div>
-    <div class="card"><div class="cap">服务器总数</div><div class="val">${S.servers.length}</div></div>
-    <div class="card"><div class="cap">任务总数</div><div class="val">${o.tasksTotal??0}</div></div>
-    <div class="card"><div class="cap">失败任务</div><div class="val" style="color:${o.tasksFailed?'var(--err)':'var(--ink)'}">${o.tasksFailed??0}</div></div>
+    <div class="card"><div class="cap">在线 Agent</div><div class="val">${on}</div><div class="desc">当前连着的目标机数量</div></div>
+    <div class="card"><div class="cap">服务器总数</div><div class="val">${S.servers.length}</div><div class="desc">注册过的目标机总数</div></div>
+    <div class="card"><div class="cap">今日执行</div><div class="val">${o.tasksToday??0}</div><div class="desc">今天 AI 调用工具的次数</div></div>
+    <div class="card"><div class="cap">失败执行</div><div class="val" style="color:${o.tasksFailed?'var(--err)':'var(--ink)'}">${o.tasksFailed??0}</div><div class="desc">累计失败次数，可到「执行记录」查原因</div></div>
   </div>
   <div class="grid2">
     <div class="card">
       <h3 class="sec">接入状态</h3>
-      <p class="hint">Agent 首次连接只需提供「注册密钥」，平台会自动生成 serverId 与专属密钥并持久化。ServerId 不需要人工填写。</p>
-      <label class="field">注册密钥</label>
+      <p class="hint">目标机第一次连接时用「注册密钥」自动登记，平台会分配 serverId 和专属密钥，不用手抄。</p>
+      <label class="field">注册密钥（给目标机装 Agent 用）</label>
       <div class="row"><input id="enrollSecretView" value="${esc(S.settings.enrollSecret||'')}" readonly/>
         <button class="btn sm" onclick="copyText(S.settings.enrollSecret||'')" style="flex:0 0 auto">复制</button></div>
       <label class="field">Agent 中继地址</label>
       <div class="row"><input value="ws://${esc(host)}/ws/agent" readonly/>
         <button class="btn sm" onclick="copyText('ws://${esc(host)}/ws/agent')" style="flex:0 0 auto">复制</button></div>
-      <p class="hint" style="margin-top:10px">ClientId 必须先在本平台添加，AI 客户端才能通过鉴权。</p>
+      <p class="hint" style="margin-top:10px">AI 客户端要能调用平台，必须先在「客户端」页添加 ClientId。</p>
     </div>
     <div class="card">
-      <h3 class="sec">快速接入</h3>
-      <div class="code">1. Agent 配置：serverId 留空，agentSecret 填注册密钥
-2. 启动 Agent，平台自动生成 serverId
-3. 在「ClientId」页添加客户端
-4. AI 客户端使用 X-Client-Id + X-Client-Secret 调用 /mcp</div>
+      <h3 class="sec">快速接入（4 步）</h3>
+      <div class="code">1. 目标机解压 Agent 包，把接入包放进去，双击 RelayAgent.exe
+2. Agent 自动连上来，出现在「服务器」页
+3. 「客户端」页新建 ClientId，勾上这台服务器
+4. 点「复制 MCP」粘到 Cursor / Claude / DSH</div>
       <div class="actions" style="margin-top:14px">
         <button class="btn sm pri" onclick="accessPkg()">生成接入包</button>
         <button class="btn sm" onclick="healthReport()">一键体检</button>
@@ -221,18 +263,18 @@ function renderOverview(){
   </div>
   <div class="card">
     <h3 class="sec">最近在线的服务器</h3>
-    ${S.servers.length?`<table><thead><tr><th>名称</th><th>serverId</th><th>版本</th><th>状态</th></tr></thead><tbody>
-      ${S.servers.slice(0,5).map(s=>`<tr><td>${esc(s.name||'-')}</td><td class="mono">${esc(s.serverId)}</td>
-      <td>${esc(s.agentVersion||'-')}</td><td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span></td></tr>`).join('')}
-      </tbody></table>`:`<div class="empty"><b>还没有 Agent 接入</b>启动 Agent 并填写注册密钥后，这里会自动出现。</div>`}
+    ${S.servers.length?`<table><thead><tr><th>名称</th><th>备注</th><th>IP</th><th>serverId</th><th>状态</th></tr></thead><tbody>
+      ${S.servers.slice(0,6).map(s=>`<tr><td>${esc(s.name||'-')}</td><td>${s.note?esc(s.note):'<span class="hint">-</span>'}</td>
+      <td class="mono">${esc(s.lastIp||'-')}</td><td class="mono">${esc(s.serverId)}</td>
+      <td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span></td></tr>`).join('')}
+      </tbody></table>`:`<div class="empty"><b>还没有 Agent 接入</b>目标机装好 Agent 并启动后，这里会自动出现。</div>`}
   </div>`;
 }
-function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('已复制'),()=>toast('复制失败',true));}
 /* ---------- 接入包 / 体检 ---------- */
 async function accessPkg(){
   try{
     const d=await api('/access-package');
-    modal(`<h3>接入包</h3><div class="dlg-sub">交给目标机安装时导入；含注册密钥，用完即弃</div>
+    modal(`<h3>接入包</h3><div class="dlg-sub">交给目标机管理员，和 Agent 放在同一目录；含注册密钥，用完即弃</div>
     <textarea id="pkgText" style="width:100%;height:250px;font:12px/1.6 Consolas;border:1px solid var(--line);border-radius:8px;padding:10px">${esc(JSON.stringify(d,null,2))}</textarea>
     <div class="actions">
       <button class="btn" onclick="copyText($('#pkgText').value)">复制</button>
@@ -258,52 +300,64 @@ async function healthReport(){
 /* ---------- servers ---------- */
 function renderServers(){
   const kw=($('#srvSearch')&&$('#srvSearch').value||'').toLowerCase();
-  const list=S.servers.filter(s=>!kw||JSON.stringify(s).toLowerCase().includes(kw));
+  const list=S.servers.filter(s=>!kw||[s.name,s.note,s.lastIp,s.serverId].join(' ').toLowerCase().includes(kw));
+  const pg=paged(list,S.srvPage);
   $('#content').innerHTML=`
-  <div class="toolbar"><input id="srvSearch" placeholder="搜索名称 / serverId / 项目" style="width:280px" oninput="renderServers()"/>
-    <span class="hint">serverId 由平台自动生成，无需手工填写</span><div class="grow"></div>
-    <button class="btn sm" onclick="refreshCore().then(renderServers)">刷新</button>
-    <button class="btn sm" onclick="settingsDlg()">接入设置</button></div>
-  ${S.servers.length?`<table><thead><tr><th>名称</th><th>serverId</th><th>项目</th><th>版本</th><th>在线</th><th>启用</th><th>客户端密钥</th><th>操作</th></tr></thead><tbody>
-  ${list.map(s=>`<tr>
+  <div class="toolbar"><input id="srvSearch" placeholder="搜索 名称 / IP / 备注 / serverId" style="width:320px" oninput="S.srvPage=1;renderServers()"/>
+    <span class="hint">serverId 由平台自动生成</span><div class="grow"></div>
+    <button class="btn sm" onclick="refreshCore().then(renderServers)">刷新</button></div>
+  ${S.servers.length?`<table><thead><tr><th>名称</th><th>备注</th><th>IP</th><th>serverId</th>
+    <th title="目标机上 RelayAgent.exe 的版本号">Agent 版本</th><th>状态</th><th>操作</th></tr></thead><tbody>
+  ${pg.items.map(s=>`<tr>
     <td>${esc(s.name||'-')}</td>
+    <td>${s.note?esc(s.note):'<span class="hint" style="cursor:pointer" onclick=\'serverDlg("${esc(s.serverId)}")\'>点击添加</span>'}</td>
+    <td class="mono">${esc(s.lastIp||'-')}</td>
     <td class="mono">${esc(s.serverId)} <button class="btn sm ghost" onclick="copyText('${esc(s.serverId)}')">复制</button></td>
-    <td>${s.projectTag==='auto'?'<span class="badge auto">自动注册</span>':esc(s.projectTag||'-')}</td>
     <td>${esc(s.agentVersion||'-')}</td>
-    <td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span></td>
-    <td><span class="badge ${s.enable?'on':'off'}">${s.enable?'启用':'停用'}</span></td>
-    <td class="mono">${esc((s.agentSecret||'').slice(0,10))}${s.agentSecret?'…':''}
-      <button class="btn sm ghost" onclick="copyText('${esc(s.agentSecret||'')}')">复制</button></td>
+    <td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span>
+      ${!s.online&&s.lastSeenAt?`<div class="hint">最后在线 ${fmtAgo(s.lastSeenAt)}</div>`:''}</td>
     <td><button class="btn sm" onclick='serverDlg("${esc(s.serverId)}")'>编辑</button>
-      <button class="btn sm danger" onclick="delServer('${esc(s.serverId)}')">删除</button></td></tr>`).join('')}
-  </tbody></table>`:`<div class="empty"><b>暂无服务器</b>Agent 使用注册密钥首次连接后会自动生成 serverId。</div>`}`;
+      <button class="btn sm danger" onclick='delServer("${esc(s.serverId)}")'>删除</button></td></tr>`).join('')}
+  </tbody></table>${pager('srvPage',pg.page,pg.total)}`:`<div class="empty"><b>暂无服务器</b>目标机装好 Agent 并启动后会自动出现在这里。</div>`}`;
 }
 function serverDlg(id){const s=S.servers.find(x=>x.serverId===id)||{};
-  modal(`<h3>编辑服务器</h3><div class="dlg-sub mono">${esc(s.serverId)}</div>
-  <label class="field">名称</label><input id="f-name" value="${esc(s.name||'')}"/>
+  modal(`<h3>编辑服务器</h3><div class="dlg-sub">${esc(s.name||s.serverId)} · <span class="mono">${esc(s.serverId)}</span></div>
+  <label class="field">名称（Agent 上报的主机名，可改）</label><input id="f-name" value="${esc(s.name||'')}"/>
+  <label class="field">备注（给自己看的，例如 华南-测试机）</label><input id="f-note" value="${esc(s.note||'')}" placeholder="例如 华南-测试机"/>
   <label class="field">项目标签</label><input id="f-tag" value="${esc(s.projectTag||'')}" placeholder="例如 project-a"/>
   <label class="field"><input type="checkbox" id="f-enable" ${s.enable?'checked':''}/> 启用该服务器</label>
-  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveServer('${esc(s.serverId)}')">保存</button></div>`);}
+  <label class="field">客户端密钥（AI 调用时用；改服务器密钥要同步更新 Agent）</label>
+  <div class="row"><input value="${esc(s.agentSecret||'')}" readonly/>
+    <button class="btn sm" onclick="copyText('${esc(s.agentSecret||'')}')" style="flex:0 0 auto">复制</button></div>
+  <label class="field">最近信息</label><div class="hint">IP：${esc(s.lastIp||'-')} · 最后在线：${fmtTime(s.lastSeenAt)} · Agent 版本：${esc(s.agentVersion||'-')}</div>
+  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick='saveServer("${esc(s.serverId)}")'>保存</button></div>`);}
 async function saveServer(id){try{
-  await api('/servers/'+id,{method:'PUT',body:JSON.stringify({name:$('#f-name').value.trim(),projectTag:$('#f-tag').value.trim(),enable:$('#f-enable').checked})});
+  await api('/servers/'+id,{method:'PUT',body:JSON.stringify({name:$('#f-name').value.trim(),note:$('#f-note').value.trim(),projectTag:$('#f-tag').value.trim(),enable:$('#f-enable').checked})});
   closeModal();toast('已保存');await refreshCore();render();}catch(e){toast(e.message,true);}}
-async function delServer(id){if(!confirm('删除服务器 '+id+' ？该操作不可恢复'))return;
+async function delServer(id){const s=S.servers.find(x=>x.serverId===id);const nm=s&&s.name?s.name:id;
+  if(!confirm(`删除服务器「${nm}」？该操作不可恢复。`))return;
   try{await api('/servers/'+id,{method:'DELETE'});toast('已删除');await refreshCore();render();}catch(e){toast(e.message,true);}}
 /* ---------- clients ---------- */
 function renderClients(){
   const kw=($('#cliSearch')&&$('#cliSearch').value||'').toLowerCase();
   const list=S.clients.filter(c=>!kw||JSON.stringify(c).toLowerCase().includes(kw));
+  const pg=paged(list,S.cliPage);
   $('#content').innerHTML=`
-  <div class="toolbar"><input id="cliSearch" placeholder="搜索 ClientId / 名称" style="width:260px" oninput="renderClients()"/>
+  <div class="toolbar"><input id="cliSearch" placeholder="搜索 ClientId / 名称" style="width:260px" oninput="S.cliPage=1;renderClients()"/>
     <div class="grow"></div><button class="btn pri" onclick="clientDlg()">新增 ClientId</button></div>
-  ${S.clients.length?`<table><thead><tr><th>ClientId</th><th>名称</th><th>启用</th><th>允许服务器</th><th>工具数</th><th>操作</th></tr></thead><tbody>
-  ${list.map(c=>`<tr><td class="mono">${esc(c.clientId)} <button class="btn sm ghost" onclick="copyText('${esc(c.clientId)}')">复制</button></td>
+  ${S.clients.length?`<table><thead><tr><th>ClientId</th><th>名称</th><th>启用</th><th>允许服务器</th><th>工具</th><th>操作</th></tr></thead><tbody>
+  ${pg.items.map(c=>{
+    const sids=c.allowServerIds||[];
+    const srvTxt=sids.length?sids.map(id=>{const s=S.servers.find(x=>x.serverId===id);return esc(s?(s.name||s.serverId):id);}).join('、'):'<span class="badge fail">未绑定</span>';
+    const tools=c.allowTools||[];
+    const toolTxt=tools.length?`${tools.length} 项`:'全部';
+    return `<tr><td class="mono">${esc(c.clientId)}</td>
     <td>${esc(c.name||'-')}</td><td><span class="badge ${c.enable?'on':'off'}">${c.enable?'启用':'停用'}</span></td>
-    <td class="mono">${(c.allowServerIds||[]).join(', ')||'-'}</td><td>${(c.allowTools||[]).length||'全部'}</td>
+    <td>${srvTxt}</td><td title="${esc(tools.map(toolLabel).join('、'))}">${toolTxt}</td>
     <td><button class="btn sm" onclick='clientDlg("${esc(c.clientId)}")'>编辑</button>
       <button class="btn sm" onclick='copyMcp("${esc(c.clientId)}")'>复制 MCP</button>
-      <button class="btn sm danger" onclick="delClient('${esc(c.clientId)}')">删除</button></td></tr>`).join('')}
-  </tbody></table>`:`<div class="empty"><b>还没有 ClientId</b>必须先添加客户端，AI 才能通过鉴权调用平台。<br/><br/>
+      <button class="btn sm danger" onclick='delClient("${esc(c.clientId)}")'>删除</button></td></tr>`;}).join('')}
+  </tbody></table>${pager('cliPage',pg.page,pg.total)}`:`<div class="empty"><b>还没有 ClientId</b>先添加一个，AI 才能通过鉴权调用平台。<br/><br/>
     <button class="btn pri" onclick="clientDlg()">立即添加</button></div>`}`;
 }
 function copyMcp(clientId){
@@ -325,17 +379,41 @@ function copyMcp(clientId){
     toast('已复制（当前是本机地址，别的机器请用公网地址打开面板再复制）',true);
   }
 }
+function srvCards(selected){
+  return S.servers.map(s=>`<label class="srv-card ${selected.includes(s.serverId)?'sel':''}">
+    <input type="checkbox" class="cl-srv" value="${esc(s.serverId)}" ${selected.includes(s.serverId)?'checked':''}/>
+    <div><b>${esc(s.name||'未命名')}</b> <span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span>
+      <div class="meta">${esc(s.lastIp||'未知 IP')}${s.note?' · '+esc(s.note):''} · ${esc(s.serverId)}</div></div>
+  </label>`).join('');
+}
+function toolGroups(selected){
+  return TOOL_GROUPS.map(g=>{
+    const keys=Object.keys(g.tools);
+    const all=keys.every(k=>selected.includes(k));
+    return `<div class="tgroup">
+      <div class="tgroup-head"><input type="checkbox" class="grp-all" data-grp="${esc(g.name)}" ${all?'checked':''}/>
+        <b>${esc(g.name)}</b><span class="hint">${keys.length} 项</span></div>
+      <div class="tool-list">${keys.map(k=>`<label title="${esc(toolDesc(k))}"><input type="checkbox" class="cl-tool" value="${esc(k)}" ${selected.includes(k)?'checked':''}/> ${esc(g.tools[k])} <span class="hint">${esc(k)}</span></label>`).join('')}</div>
+    </div>`;
+  }).join('');
+}
 function clientDlg(id){
   const c=S.clients.find(x=>x.clientId===id)||{clientId:'',name:'',enable:true,allowServerIds:[],allowTools:[]};
-  const srvChecks=S.servers.map(s=>`<label><input type="checkbox" class="cl-srv" value="${esc(s.serverId)}" ${(c.allowServerIds||[]).includes(s.serverId)?'checked':''}/> ${esc(s.name||s.serverId)} <span class="hint">${esc(s.serverId)}</span></label>`).join('');
-  const toolChecks=S.tools.map(t=>`<label title="${esc(t.description)}"><input type="checkbox" class="cl-tool" value="${esc(t.name)}" ${(c.allowTools||[]).includes(t.name)?'checked':''}/> ${esc(t.name)}</label>`).join('');
-  modal(`<h3>${id?'编辑':'新增'} ClientId</h3><div class="dlg-sub">ClientId 留空时由平台自动生成；不勾选工具表示允许全部</div>
+  modal(`<h3>${id?'编辑':'新增'} ClientId</h3><div class="dlg-sub">ClientId 留空自动生成；工具一个都不勾 = 允许全部</div>
   <label class="field">ClientId</label><input id="f-cid" value="${esc(c.clientId)}" ${id?'disabled':''} placeholder="留空自动生成"/>
   <label class="field">名称 / 备注</label><input id="f-cname" value="${esc(c.name||'')}" placeholder="例如 张三-项目A"/>
   <label class="field"><input type="checkbox" id="f-cenable" ${c.enable?'checked':''}/> 启用</label>
-  <label class="field">允许访问的服务器（不勾选=无权限）</label><div class="checks" id="cl-servers">${srvChecks||'<span class="hint">暂无服务器</span>'}</div>
-  <label class="field">允许调用的工具（不勾选=全部）</label><div class="checks" id="cl-tools">${toolChecks}</div>
-  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveClient('${esc(id||'')}')">保存</button></div>`);
+  <label class="field">允许访问的服务器（不勾选 = 无权限）</label>
+  <div>${S.servers.length?srvCards(c.allowServerIds||[]):'<div class="hint">暂无服务器，先去目标机装 Agent</div>'}</div>
+  <label class="field">允许调用的工具（不勾选 = 全部允许）</label>
+  <div>${toolGroups(c.allowTools||[])}</div>
+  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick='saveClient("${esc(id||'')}")'>保存</button></div>`);
+  document.querySelectorAll('.grp-all').forEach(cb=>{
+    cb.onchange=()=>{
+      const g=TOOL_GROUPS.find(x=>x.name===cb.dataset.grp);
+      document.querySelectorAll('.cl-tool').forEach(t=>{ if(g&&g.tools[t.value]) t.checked=cb.checked; });
+    };
+  });
 }
 async function saveClient(id){
   const body={clientId:$('#f-cid').value.trim(),name:$('#f-cname').value.trim(),enable:$('#f-cenable').checked,
@@ -347,43 +425,53 @@ async function saveClient(id){
     closeModal();toast('已保存');await refreshCore();render();
   }catch(e){toast(e.message,true);}
 }
-async function delClient(id){if(!confirm('删除 ClientId '+id+' ？'))return;
+async function delClient(id){if(!confirm('删除 ClientId「'+id+'」？'))return;
   try{await api('/clients/'+id,{method:'DELETE'});toast('已删除');await refreshCore();render();}catch(e){toast(e.message,true);}}
 /* ---------- tasks ---------- */
+const TASK_STATE={running:['运行中','run'],pending:['排队中','run'],success:['成功','on'],failed:['失败','fail'],killed:['已终止','off']};
 function renderTasks(){
   const st=($('#taskState')&&$('#taskState').value)||'';
   const list=(S.tasks||[]).filter(t=>!st||t.status===st);
+  const pg=paged(list,S.taskPage);
   $('#content').innerHTML=`
-  <div class="toolbar"><select id="taskState" onchange="renderTasks()">
+  <div class="toolbar"><select id="taskState" onchange="S.taskPage=1;renderTasks()">
       <option value="">全部状态</option><option value="running">运行中</option><option value="pending">排队中</option>
       <option value="success">成功</option><option value="failed">失败</option><option value="killed">已终止</option></select>
-    <div class="grow"></div><button class="btn sm" onclick="refreshCore().then(renderTasks)">刷新</button></div>
-  ${list.length?`<table><thead><tr><th>任务</th><th>服务器</th><th>动作</th><th>状态</th><th>耗时</th><th>操作</th></tr></thead><tbody>
-  ${list.map(t=>`<tr><td class="mono">${esc(t.taskId.slice(0,8))}</td><td>${esc(t.serverId)}</td><td>${esc(t.action)}</td>
-    <td><span class="badge ${t.status==='success'?'on':t.status==='failed'?'fail':'run'}">${esc(t.status)}</span></td>
-    <td>${Math.max(0,Math.round((t.updatedAt-t.createdAt)*1000))}ms</td>
+    <span class="hint">AI 每次调用工具都会生成一条记录</span><div class="grow"></div>
+    <button class="btn sm" onclick="refreshCore().then(renderTasks)">刷新</button></div>
+  ${list.length?`<table><thead><tr><th>任务</th><th>服务器</th><th>动作</th><th>状态</th><th>耗时</th><th>时间</th><th>操作</th></tr></thead><tbody>
+  ${pg.items.map(t=>{const stt=TASK_STATE[t.status]||[t.status,'off'];
+    return `<tr><td class="mono">${esc(t.taskId.slice(0,8))}</td><td>${srvName(t.serverId)}</td>
+    <td>${esc(toolLabel(t.action))} <span class="hint">${esc(t.action)}</span></td>
+    <td><span class="badge ${stt[1]}">${stt[0]}</span></td>
+    <td>${Math.max(0,Math.round(((t.updatedAt||t.createdAt)-(t.createdAt||0))*1000))}ms</td>
+    <td class="hint">${fmtTime(t.createdAt)}</td>
     <td><button class="btn sm" onclick='taskDlg(${JSON.stringify(t.taskId)})'>详情</button>
-    ${(t.status==='running'||t.status==='pending')?`<button class="btn sm danger" onclick="killTask('${esc(t.taskId)}')">终止</button>`:''}</td></tr>`).join('')}
-  </tbody></table>`:`<div class="empty"><b>暂无任务</b>通过 MCP 调用工具后，这里会显示执行记录。</div>`}`;
+    ${(t.status==='running'||t.status==='pending')?`<button class="btn sm danger" onclick="killTask('${esc(t.taskId)}')">终止</button>`:''}</td></tr>`;}).join('')}
+  </tbody></table>${pager('taskPage',pg.page,pg.total)}`:`<div class="empty"><b>还没有执行记录</b>在 AI 里说一句「用 relay 执行 Get-Date」试试。</div>`}`;
 }
 function taskDlg(id){const t=S.tasks.find(x=>x.taskId===id)||{};
-  modal(`<h3>任务详情</h3><div class="dlg-sub mono">${esc(t.taskId||'')}</div>
-  <label class="field">服务器 / 动作 / 状态</label><div>${esc(t.serverId||'-')} · ${esc(t.action||'-')} · ${esc(t.status||'-')}</div>
+  const stt=TASK_STATE[t.status]||[t.status,'off'];
+  modal(`<h3>执行详情</h3><div class="dlg-sub mono">${esc(t.taskId||'')}</div>
+  <label class="field">服务器 / 动作 / 状态 / 时间</label>
+  <div>${srvName(t.serverId)} · ${esc(toolLabel(t.action))}（${esc(t.action||'-')}） · ${stt[0]} · ${fmtTime(t.createdAt)}</div>
   <label class="field">输出</label><pre>${esc(t.stdout||'(无输出)')}</pre>
   <label class="field">错误</label><pre>${esc(t.stderr||'(无)')}</pre>
-  <div class="actions"><button class="btn" onclick="closeModal()">关闭</button></div>`);}
+  <div class="actions"><button class="btn" onclick="copyText($('#taskOut').value)">复制输出</button>
+    <button class="btn pri" onclick="closeModal()">关闭</button></div>
+  <textarea id="taskOut" style="display:none">${esc(t.stdout||'')}</textarea>`);}
 async function killTask(id){if(!confirm('终止任务 '+id+' ？'))return;
   try{await api('/tasks/'+id+'/kill',{method:'POST'});toast('已终止');await refreshCore();render();}catch(e){toast(e.message,true);}}
 /* ---------- logs ---------- */
 function renderLogs(){
   $('#content').innerHTML=`
   <div class="toolbar">
-    <select id="logType" onchange="loadLogs()">
-      <option value="relay" ${S.logsType==='relay'?'selected':''}>运行日志</option>
-      <option value="audit" ${S.logsType==='audit'?'selected':''}>审计日志</option>
-      <option value="security" ${S.logsType==='security'?'selected':''}>安全日志</option></select>
-    <input id="logLines" value="200" style="width:90px"/>
-    <input id="logKw" placeholder="关键字过滤" style="width:220px" oninput="filterLog()"/>
+    <select id="logType" onchange="S.logsType=this.value;loadLogs()">
+      <option value="relay" ${S.logsType==='relay'?'selected':''}>运行日志（启动/任务/报错）</option>
+      <option value="audit" ${S.logsType==='audit'?'selected':''}>审计日志（谁调了什么）</option>
+      <option value="security" ${S.logsType==='security'?'selected':''}>安全日志（鉴权/拦截）</option></select>
+    <label class="hint">显示最近</label><input id="logLines" value="200" style="width:80px"/><label class="hint">行</label>
+    <input id="logKw" placeholder="关键字过滤" style="width:200px" oninput="filterLog()"/>
     <div class="grow"></div>
     <button class="btn sm" onclick="loadLogs()">刷新</button>
     <button class="btn sm" onclick="exportLogs()">导出</button>
@@ -402,17 +490,20 @@ function filterLog(){
 function exportLogs(){const blob=new Blob([$('#logBody').textContent],{type:'text/plain'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=$('#logType').value+'.log';a.click();toast('已导出');}
 /* ---------- backups ---------- */
+function bkTime(n){const m=n.match(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/);if(!m)return '-';return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;}
 function renderBackups(){
-  $('#content').innerHTML=`<div class="toolbar"><span class="hint">配置变更自动备份，保留最近 20 份</span><div class="grow"></div>
+  $('#content').innerHTML=`<div class="toolbar">
+    <span class="hint">每次修改服务器或 ClientId 前会自动备份，保留最近 20 份；改坏了可回滚</span><div class="grow"></div>
     <button class="btn sm" onclick="renderBackups()">刷新</button></div><div id="bkBody">加载中…</div>`;
   api('/backups').then(d=>{
     const items=d.items||[];
-    $('#bkBody').innerHTML=items.length?`<table><thead><tr><th>备份文件</th><th>操作</th></tr></thead><tbody>
-      ${items.map(n=>`<tr><td class="mono">${esc(n)}</td><td><button class="btn sm danger" onclick="restoreBk('${esc(n)}')">回滚</button></td></tr>`).join('')}
+    $('#bkBody').innerHTML=items.length?`<table><thead><tr><th>备份时间</th><th>文件</th><th>操作</th></tr></thead><tbody>
+      ${items.map(n=>`<tr><td>${bkTime(n)}</td><td class="mono">${esc(n)}</td>
+      <td><button class="btn sm danger" onclick='restoreBk("${esc(n)}")'>回滚</button></td></tr>`).join('')}
       </tbody></table>`:`<div class="empty"><b>暂无备份</b>修改服务器或 ClientId 后会自动生成。</div>`;
   }).catch(e=>{$('#bkBody').textContent=e.message});
 }
-async function restoreBk(n){if(!confirm('用 '+n+' 回滚配置？当前配置会被覆盖'))return;
+async function restoreBk(n){if(!confirm('用这份备份回滚？当前配置会被覆盖。\n'+bkTime(n)+' · '+n))return;
   try{await api('/backups/'+n+'/restore',{method:'POST'});toast('已回滚');await loadAll();render();}catch(e){toast(e.message,true);}}
 /* ---------- settings ---------- */
 function settingsDlg(){
@@ -420,7 +511,7 @@ function settingsDlg(){
   modal(`<h3>接入设置</h3><div class="dlg-sub">修改后立即生效，Agent 重连时使用新配置</div>
   <label class="field"><input type="checkbox" id="f-enroll" ${s.enrollEnabled?'checked':''}/> 允许 Agent 自动注册</label>
   <label class="field">注册密钥</label><input id="f-enroll-secret" value="${esc(s.enrollSecret||'')}"/>
-  <label class="field">同步等待秒数</label><input id="f-sync" type="number" value="${s.syncWaitSeconds||20}"/>
+  <label class="field">同步等待秒数（AI 调用工具时最多等多久）</label><input id="f-sync" type="number" value="${s.syncWaitSeconds||20}"/>
   <label class="field">IP 白名单（逗号分隔，留空=不限制）</label><input id="f-ip" value="${esc((s.ipAllow||[]).join(','))}" placeholder="1.2.3.4"/>
   <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveSettings()">保存</button></div>`);
 }

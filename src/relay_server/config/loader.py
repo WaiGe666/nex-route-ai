@@ -31,26 +31,8 @@ _DEFAULT_RELAY = {
     "limits": {"perClientQps": 5, "perServerConcurrency": 2, "queueSize": 20},
     "pathAllow": [],
 }
-_DEFAULT_SERVERS = {
-    "servers": {
-        "srv-001": {
-            "name": "本地测试机",
-            "agentSecret": "test-secret",
-            "projectTag": "local",
-            "enable": True,
-        }
-    }
-}
-_DEFAULT_CLIENTS = {
-    "clients": {
-        "cli-001": {
-            "name": "本地测试客户端",
-            "enable": True,
-            "allowServerIds": ["srv-001"],
-            "allowTools": list(TOOL_NAMES),
-        }
-    }
-}
+_DEFAULT_SERVERS = {"servers": {}}
+_DEFAULT_CLIENTS = {"clients": {}}
 
 
 _DEFAULT_BLACKLIST = {

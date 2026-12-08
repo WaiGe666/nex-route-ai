@@ -103,6 +103,9 @@ async def ws_agent(websocket: WebSocket) -> None:
                 "projectTag": "auto",
                 "enable": True,
                 "agentVersion": auth.agentVersion,
+                "note": "",
+                "lastIp": client_ip,
+                "lastSeenAt": time.time(),
             }
             save_servers(data)
             ctx.settings.reload()
@@ -125,6 +128,20 @@ async def ws_agent(websocket: WebSocket) -> None:
         if not ok:
             await websocket.close(code=1008)
             return
+        # 每次上线更新来源 IP / 最后在线 / Agent 版本（只在变化时写盘）
+        srv_now = ctx.settings.servers.get(auth.serverId)
+        if srv_now and (
+            srv_now.lastIp != client_ip
+            or not srv_now.lastSeenAt
+            or srv_now.agentVersion != auth.agentVersion
+        ):
+            data = {k: v.model_dump() for k, v in ctx.settings.servers.items()}
+            cur = data[auth.serverId]
+            cur["lastIp"] = client_ip
+            cur["lastSeenAt"] = time.time()
+            cur["agentVersion"] = auth.agentVersion
+            save_servers(data)
+            ctx.settings.reload()
         conn = AgentConn(auth.serverId, websocket, auth.agentVersion)
         ctx.hub.register(conn)
         ctx.audit.audit(event="agent_online", serverId=auth.serverId, version=auth.agentVersion)

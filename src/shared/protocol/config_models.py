@@ -7,6 +7,9 @@ class ServerEntry(BaseModel):
     projectTag: str = ""
     enable: bool = True
     agentVersion: str = ""
+    note: str = ""
+    lastIp: str = ""
+    lastSeenAt: float = 0
 
 
 class ClientEntry(BaseModel):
