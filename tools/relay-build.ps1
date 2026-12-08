@@ -359,8 +359,31 @@ function Invoke-Exe($manifest, [string]$only) {
     }
 }
 
+function Test-ExeStale($manifest, [string]$only) {
+    $srcTime = (Get-ChildItem -LiteralPath $SrcRoot -Recurse -File -Filter *.py -ErrorAction SilentlyContinue |
+            Measure-Object LastWriteTime -Maximum).Maximum
+    if (-not $srcTime) { return $false }
+    foreach ($prop in $manifest.platforms.PSObject.Properties) {
+        $cfg = $prop.Value
+        if (-not $cfg.exe) { continue }
+        if ($only -ne "all" -and $only -ne $prop.Name) { continue }
+        $exe = Join-Path (Join-Path $DistRoot "exe") ([IO.Path]::GetFileNameWithoutExtension($cfg.exe))
+        $exe = Join-Path $exe $cfg.exe
+        if (-not (Test-Path $exe)) { return $true }
+        if ((Get-Item $exe).LastWriteTime -lt $srcTime) { return $true }
+    }
+    return $false
+}
+
 function Invoke-Release($manifest, [string]$only) {
     $started = Get-Date
+    if (Test-ExeStale $manifest $only) {
+        Write-Step "source changed, rebuilding exe first"
+        Invoke-Exe $manifest $only
+    }
+    else {
+        Write-Step "exe is up to date, skip rebuild"
+    }
     Invoke-Build $manifest $only
     Invoke-Pack $manifest $only
     $span = [int]((Get-Date) - $started).TotalSeconds
