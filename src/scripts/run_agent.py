@@ -10,7 +10,7 @@ if not getattr(sys, "frozen", False):
     _src = Path(__file__).resolve().parents[1]
     sys.path[:0] = [str(_src), str(_src / ".deps")]
 
-from shared import service  # noqa: E402
+from shared import config_dialog, service  # noqa: E402
 from shared.paths import app_data_dir, app_root  # noqa: E402
 from shared.protocol.config_models import AgentConfig  # noqa: E402
 
@@ -158,5 +158,34 @@ def main() -> None:
     print("用法: RelayAgent.exe [--install|--uninstall|--run]")
 
 
+def _install_excepthook() -> None:
+    """未捕获异常写到 _app/logs/crash.log 并弹窗，避免双击闪退无提示。"""
+    import traceback
+
+    def hook(exc_type, exc, tb) -> None:  # type: ignore[no-untyped-def]
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        try:
+            log_dir = app_data_dir() / "logs"
+            log_dir.mkdir(parents=True, exist_ok=True)
+            (log_dir / "crash.log").write_text(text, encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            print(text)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            import ctypes
+
+            ctypes.windll.user32.MessageBoxW(
+                0, text[-1500:], "RelayExec Agent 启动失败（详见 _app\\logs\\crash.log）", 0x10
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+    sys.excepthook = hook
+
+
 if __name__ == "__main__":
+    _install_excepthook()
     main()
