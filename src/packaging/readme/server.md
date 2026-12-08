@@ -4,35 +4,67 @@ RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 b
 
 ## 首次安装
 1. 解压后双击 **`RelayServer.exe`**，Windows 弹 UAC 时点"是"。
-2. 程序自动完成：生成配置 → 注册 Windows 服务 `RelayExecServer` → 启动 → 打开面板。
-3. 首次安装会弹窗显示：
-   - 面板地址 `http://127.0.0.1:10100/admin/`
-   - 账号 `admin`
-   - 管理员密码
-   - 注册密钥
-   
-   **只显示这一次，请记录。**
+2. 配置窗口里填：
+   - 管理员账号（默认 `admin`，可改）
+   - 管理员密码（**至少 6 位**）
+   - 监听端口（默认 `10100`）
+   - 注册密钥（留空自动生成）
+3. 点"开始安装"，窗口内逐行显示 5 步进度，成功后自动打开面板。
 
-## 以后
-- **双击 `RelayServer.exe`**：服务在跑就直接打开面板；没跑就先启动再打开。
-- 卸载服务：管理员命令行执行
+失败会自动回滚（删服务、删刚生成的配置），窗口里显示 `[失败]`，详见 `logs\install.log`。
 
-  ```
-  RelayServer.exe --uninstall
-  ```
+## 登录
+- 地址：`http://127.0.0.1:10100/admin/`
+- 账号/密码：安装时填的
+- 登录页用户名已默认填 `admin`
 
-- 前台调试（不注册服务）：`RelayServer.exe --run`
-- 只看面板地址：`RelayServer.exe --panel`
+## 接入包（给目标机用）
+面板首页 → **生成接入包** → 复制，保存为 `relay-access.json`。
 
-## 服务
-- 服务名：`RelayExecServer`
-- 开机自启：Automatic
-- 崩溃后 10 秒自动重启
-- 日志：`logs\`（WinSW 输出）、`relay_server\logs\`（应用日志）
+接入包里的地址按"打开面板用的地址"生成：
+- 用公网地址打开 → 公网地址
+- 用 `127.0.0.1` 打开 → 只能本机用
 
-## 配置
-- `relay_server\data\relay.yaml`：端口、密码哈希、注册密钥
-- `relay_server\data\servers.yaml`：目标机
-- `relay_server\data\clients.yaml`：ClientId
+想固定公网地址，在 `relay_server\data\relay.yaml` 顶部加：
 
-> 开放 10100 给公网有风险：请在云安全组里收敛到固定办公 IP；密码和注册密钥不要用默认值。
+```yaml
+publicUrl: "http://<中转机公网IP>:10100"
+```
+
+然后重启服务。
+
+## 复制 MCP（给 AI 客户端用）
+面板 → **ClientId** 页 → 每行有 **复制 MCP**，点一下得到：
+
+```json
+{
+  "mcpServers": {
+    "relay": {
+      "transport": "streamable-http",
+      "url": "http://<中转机IP>:10100/mcp",
+      "headers": { "X-Client-Id": "...", "X-Client-Secret": "..." }
+    }
+  }
+}
+```
+
+粘到 Cursor / Claude Desktop 的 `mcpServers` 即可。
+
+## 常用命令
+
+| 命令 | 作用 |
+|---|---|
+| 双击 | 启动服务并打开面板 |
+| `--install` | 重装服务 |
+| `--uninstall` | 卸载服务 |
+| `--reset-password` | 重置密码 |
+| `--run` | 前台调试 |
+| `--panel` | 只打开面板 |
+
+## 运行信息
+
+- 服务名：`RelayExecServer`（Automatic，崩溃 10 秒重启）
+- 日志：`logs\`（WinSW）、`relay_server\logs\`（应用）
+- 配置：`relay_server\data\relay.yaml`
+
+> 开放 10100 给公网有风险：请在云安全组收敛来源 IP；密码和注册密钥不要用默认值。

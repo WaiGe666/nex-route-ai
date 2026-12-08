@@ -3,34 +3,45 @@
 RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 bat 脚本
 
 ## 首次安装
-1. 在中转机面板点 **生成接入包**，把内容保存为 **`relay-access.json`**。
+1. 在中转机面板点 **生成接入包**，保存为 **`relay-access.json`**。
 2. 把 `relay-access.json` 放到解压目录（和 `RelayAgent.exe` 同级）。
 3. 双击 **`RelayAgent.exe`**，UAC 点"是"。
-4. 自动完成：读取接入包 → 生成配置 → 注册 Windows 服务 `RelayExecAgent` → 启动。
+4. 窗口内逐行显示：
 
-回中转机面板「服务器」页，应该看到这台机器**在线**。
+```
+[1/5] 读取接入包 / 现有配置 ...
+[2/5] 注册 Windows 服务 RelayExecAgent ...
+[3/5] 启动服务 ...
+[4/5] 等待 Agent 本地接口 10101 就绪 ...
+[5/5] Agent 已启动，正在连接中转机 ...
+```
 
-## 以后
-- **双击 `RelayAgent.exe`**：服务在跑就保持，没跑就启动。
-- 卸载服务：管理员命令行
+成功后回中转机面板「服务器」页确认在线。
 
-  ```
-  RelayAgent.exe --uninstall
-  ```
+## 换中转机地址
+重新生成接入包 → 覆盖 `relay-access.json` → 双击 `RelayAgent.exe`。
 
-- 前台调试：`RelayAgent.exe --run`
+双击时会用 json 覆盖 `relayUrl` 和 `agentSecret`，并重新注册。
 
-## 服务
-- 服务名：`RelayExecAgent`
-- 开机自启：Automatic
-- 崩溃后 10 秒自动重启
+## 常用命令
+
+| 命令 | 作用 |
+|---|---|
+| 双击 | 读接入包，装服务并启动 |
+| `--install` | 重装服务 |
+| `--uninstall` | 卸载服务 |
+| `--run` | 前台调试 |
+
+## 运行信息
+
+- 服务名：`RelayExecAgent`（Automatic，崩溃 10 秒重启）
+- 本地接口：`127.0.0.1:10101`
+- Chrome 调试：`127.0.0.1:9222`（Agent 启动时自动拉起，profile 在 `chrome-profile\`）
 - 日志：`logs\`、`relay_agent\logs\agent.log`
+- 配置：`relay_agent\config\agent_config.json`
 
-## Chrome 控制
-- 首次安装、以及每次启动时，会自动检查 9222；没开就用 `chrome-profile`（在安装目录内）拉起 Chrome。
-- 第一次需要在这个 Chrome 窗口里登录要用的网站（之后记住登录态）。
+## 权限
 
-## 配置
-- `relay_agent\config\agent_config.json`：中继地址、密钥、允许目录、开关
-
-> "允许操作的目录"默认 `D:\TIS,D:\Relay`，可在 `agent_config.json` 的 `pathAllow` 里改，尽量写具体，不要整盘。
+- `pathAllow` 默认空 = 不限制文件路径
+- `enableFileDelete`、`enableSystemOp` 默认关闭
+- 要收紧就改 `agent_config.json` 后重启服务
