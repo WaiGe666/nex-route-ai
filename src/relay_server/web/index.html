@@ -301,9 +301,29 @@ function renderClients(){
     <td>${esc(c.name||'-')}</td><td><span class="badge ${c.enable?'on':'off'}">${c.enable?'启用':'停用'}</span></td>
     <td class="mono">${(c.allowServerIds||[]).join(', ')||'-'}</td><td>${(c.allowTools||[]).length||'全部'}</td>
     <td><button class="btn sm" onclick='clientDlg("${esc(c.clientId)}")'>编辑</button>
+      <button class="btn sm" onclick='copyMcp("${esc(c.clientId)}")'>复制 MCP</button>
       <button class="btn sm danger" onclick="delClient('${esc(c.clientId)}')">删除</button></td></tr>`).join('')}
   </tbody></table>`:`<div class="empty"><b>还没有 ClientId</b>必须先添加客户端，AI 才能通过鉴权调用平台。<br/><br/>
     <button class="btn pri" onclick="clientDlg()">立即添加</button></div>`}`;
+}
+function copyMcp(clientId){
+  const c=S.clients.find(x=>x.clientId===clientId);
+  if(!c){toast('ClientId 不存在',true);return;}
+  const sids=c.allowServerIds||[];
+  if(!sids.length){toast('先给这个 ClientId 绑定服务器',true);return;}
+  const srv=S.servers.find(s=>s.serverId===sids[0]);
+  const secret=srv&&srv.agentSecret?srv.agentSecret:'';
+  if(!secret){toast('找不到服务器密钥',true);return;}
+  const base=(S.settings&&S.settings.publicUrl||location.origin).replace(/\/$/,'');
+  const cfg={mcpServers:{relay:{
+    transport:'streamable-http',
+    url:base+'/mcp',
+    headers:{'X-Client-Id':clientId,'X-Client-Secret':secret}
+  }}};
+  copyText(JSON.stringify(cfg,null,2));
+  if(!(S.settings&&S.settings.publicUrl)&&/^(127\.0\.0\.1|localhost)$/.test(location.hostname)){
+    toast('已复制（当前是本机地址，别的机器请用公网地址打开面板再复制）',true);
+  }
 }
 function clientDlg(id){
   const c=S.clients.find(x=>x.clientId===id)||{clientId:'',name:'',enable:true,allowServerIds:[],allowTools:[]};

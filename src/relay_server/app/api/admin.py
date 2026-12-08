@@ -68,6 +68,7 @@ async def get_settings(request: Request) -> dict:
         "enrollSecret": cfg.enrollSecret,
         "syncWaitSeconds": cfg.syncWaitSeconds,
         "ipAllow": cfg.ipAllow,
+        "publicUrl": cfg.publicUrl,
     }
 
 
