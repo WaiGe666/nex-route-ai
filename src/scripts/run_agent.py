@@ -134,6 +134,15 @@ def _do_install(values: dict, log) -> dict:
     return {"port": int(cfg.localApiPort)}
 
 
+def _open_panel(port: int) -> None:
+    import webbrowser
+
+    try:
+        webbrowser.open(f"http://127.0.0.1:{port}/admin/")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _install() -> None:
     if not service.is_admin():
         if service.elevate(["--install"]):
@@ -153,6 +162,20 @@ def _install() -> None:
             "放到本程序所在目录，然后重新双击 RelayAgent.exe。",
         )
         return
+
+    # 已安装且没有新接入包：直接启动服务 + 打开面板，不再要求填账号密码
+    if has_cfg and not pkg.get("relayUrl"):
+        try:
+            if service.service_exists(SERVICE_NAME):
+                if not service.service_running(SERVICE_NAME):
+                    service.start_service(SERVICE_NAME)
+            else:
+                service.install_service(SERVICE_NAME, EXE_NAME)
+            _open_panel(int(_read_cfg().localApiPort))
+        except Exception as exc:  # noqa: BLE001
+            _message("RelayExec Agent", f"启动服务失败：\n{exc}")
+        return
+
     relay_url = pkg.get("relayUrl") or ""
     if not relay_url and has_cfg:
         try:
