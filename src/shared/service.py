@@ -140,6 +140,14 @@ def restart_service(name: str) -> None:
     subprocess.run(["sc", "start", name], capture_output=True, timeout=30)
 
 
+def service_exists(name: str) -> bool:
+    try:
+        proc = subprocess.run(["sc", "query", name], capture_output=True, text=True, timeout=10)
+        return proc.returncode == 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def service_running(name: str) -> bool:
     try:
         out = subprocess.run(["sc", "query", name], capture_output=True, text=True, timeout=10).stdout
