@@ -12,7 +12,7 @@ import time
 import webbrowser
 from pathlib import Path
 
-from shared.paths import app_root
+from shared.paths import app_data_dir, app_root
 
 SERVICE_NAME = "RelayExecServer"
 AGENT_SERVICE_NAME = "RelayExecAgent"
@@ -39,7 +39,7 @@ def elevate(args: list[str]) -> bool:
 
 
 def winsw_path() -> Path:
-    return app_root() / "WinSW.exe"
+    return app_data_dir() / "WinSW.exe"
 
 
 def has_winsw() -> bool:
@@ -71,7 +71,7 @@ def _run_winsw(*args: str, timeout: int = 45) -> int:
 
 def _log(text: str) -> None:
     try:
-        log_dir = app_root() / "logs"
+        log_dir = app_data_dir() / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
         with (log_dir / "install.log").open("a", encoding="utf-8") as fh:
             fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
@@ -89,20 +89,21 @@ def _delete_service_sc(name: str) -> None:
 
 def _write_service_xml(name: str, exe_name: str) -> Path:
     """WinSW 只认 exe 同名的配置（WinSW.exe -> WinSW.xml），所以固定写 WinSW.xml。"""
+    # WinSW.xml 在 _app 下，%BASE% 就是 _app，exe 在上一级
     xml = f"""<service>
   <id>{name}</id>
   <name>{name}</name>
   <description>RelayExec {name}</description>
-  <executable>%BASE%\\{exe_name}</executable>
+  <executable>%BASE%\\..\\{exe_name}</executable>
   <arguments>--service</arguments>
-  <workingdirectory>%BASE%</workingdirectory>
+  <workingdirectory>%BASE%\\..</workingdirectory>
   <logpath>%BASE%\\logs</logpath>
   <logmode>rotate</logmode>
   <startmode>Automatic</startmode>
   <onfailure action="restart" delay="10 sec"/>
 </service>
 """
-    path = app_root() / "WinSW.xml"
+    path = app_data_dir() / "WinSW.xml"
     path.write_text(xml, encoding="utf-8")
     return path
 

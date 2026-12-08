@@ -5,12 +5,12 @@ from pathlib import Path
 
 import yaml
 
-from shared.paths import app_root
+from shared.paths import app_data_dir
 from shared.protocol.config_models import ClientEntry, RelayConfig, ServerEntry
 from shared.protocol.tools import TOOL_NAMES
 
-# 程序根目录：源码模式是 src/，exe 模式是 exe 所在目录
-PKG_DIR = app_root() / "relay_server"
+# 运行时数据统一收在 _app 下，包根只留 exe 和说明
+PKG_DIR = app_data_dir() / "relay_server"
 DATA_DIR = PKG_DIR / "data"
 BACKUP_DIR = DATA_DIR / "backup"
 LOG_DIR = PKG_DIR / "logs"

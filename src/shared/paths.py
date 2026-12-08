@@ -15,6 +15,11 @@ def app_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
+def app_data_dir() -> Path:
+    """运行时数据目录：<程序根>/_app（配置、日志、WinSW、安装信息都在这）。"""
+    return app_root() / "_app"
+
+
 def resource_path(relative: str) -> Path:
     """只读资源（如 web 页面）：exe 模式从 PyInstaller 解包目录取。"""
     if getattr(sys, "frozen", False):

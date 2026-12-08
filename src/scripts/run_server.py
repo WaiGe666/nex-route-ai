@@ -12,7 +12,7 @@ if not getattr(sys, "frozen", False):
     sys.path[:0] = [str(_src), str(_src / ".deps")]
 
 from shared import config_dialog, service  # noqa: E402
-from shared.paths import app_root  # noqa: E402
+from shared.paths import app_data_dir, app_root  # noqa: E402
 
 import uvicorn  # noqa: E402
 import yaml  # noqa: E402
@@ -20,7 +20,7 @@ import yaml  # noqa: E402
 ROOT = app_root()
 SERVICE_NAME = service.SERVICE_NAME
 EXE_NAME = "RelayServer.exe"
-DATA_DIR = ROOT / "relay_server" / "data"
+DATA_DIR = app_data_dir() / "relay_server" / "data"
 RELAY_YAML = DATA_DIR / "relay.yaml"
 
 
@@ -73,7 +73,7 @@ def _write_first_install(password: str, enroll: str, port: int, user: str = "adm
             "本文件含明文密码，仅限本机保管。\n"
             "忘记密码：管理员命令行运行 RelayServer.exe --reset-password\n"
         )
-        (ROOT / "首次安装.txt").write_text(text, encoding="utf-8")
+        (app_data_dir() / "首次安装.txt").write_text(text, encoding="utf-8")
     except Exception:  # noqa: BLE001
         pass
 
@@ -233,7 +233,7 @@ def _install_excepthook() -> None:
     def hook(exc_type, exc, tb) -> None:  # type: ignore[no-untyped-def]
         text = "".join(traceback.format_exception(exc_type, exc, tb))
         try:
-            log_dir = ROOT / "logs"
+            log_dir = app_data_dir() / "logs"
             log_dir.mkdir(parents=True, exist_ok=True)
             (log_dir / "crash.log").write_text(text, encoding="utf-8")
         except Exception:  # noqa: BLE001

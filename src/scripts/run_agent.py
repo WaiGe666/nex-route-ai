@@ -11,7 +11,7 @@ if not getattr(sys, "frozen", False):
     sys.path[:0] = [str(_src), str(_src / ".deps")]
 
 from shared import service  # noqa: E402
-from shared.paths import app_root  # noqa: E402
+from shared.paths import app_data_dir, app_root  # noqa: E402
 from shared.protocol.config_models import AgentConfig  # noqa: E402
 
 ROOT = app_root()
@@ -40,7 +40,7 @@ def _access_package() -> dict:
 
 
 def _config_path() -> Path:
-    return ROOT / "relay_agent" / "config" / "agent_config.json"
+    return app_data_dir() / "relay_agent" / "config" / "agent_config.json"
 
 
 def _ensure_config() -> bool:

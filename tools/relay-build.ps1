@@ -160,13 +160,15 @@ function Invoke-Build($manifest, [string]$only) {
         New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
 
         $isExe = [bool]$cfg.exeOnly
+        $appDir = Join-Path $pkgDir "_app"
         if ($isExe) {
             $exeSrc = Join-Path (Join-Path $DistRoot "exe") ([IO.Path]::GetFileNameWithoutExtension($cfg.exe))
             if (-not (Test-Path $exeSrc)) { throw "exe not built: $exeSrc (run: .\tools\relay-build.ps1 exe)" }
             Copy-TreeFiltered $exeSrc $pkgDir
-            # 可选：WinSW 存在时随包发放，安装脚本 -Mode service 会用到
+            New-Item -ItemType Directory -Force -Path $appDir | Out-Null
+            # WinSW 放 _app（服务托管用）
             $winsw = Join-Path $RepoRoot "build\assets\WinSW.exe"
-            if (Test-Path $winsw) { Copy-Item -LiteralPath $winsw -Destination (Join-Path $pkgDir "WinSW.exe") -Force }
+            if (Test-Path $winsw) { Copy-Item -LiteralPath $winsw -Destination (Join-Path $appDir "WinSW.exe") -Force }
             # exe-only 包不带运行时目录（安装时生成）；.deps 保留给 exe 构建用，打包时排除
             foreach ($rt in @("relay_server", "relay_agent", "logs", "tmp")) {
                 $d = Join-Path $pkgDir $rt
@@ -184,7 +186,8 @@ function Invoke-Build($manifest, [string]$only) {
             # exe-only 包只带 packaging（脚本/配置模板），不带 Python 源码
             if ($isExe -and $from -notlike "packaging/*") { continue }
             $src = Join-Path $SrcRoot $from
-            $dst = Join-Path $pkgDir $to
+            $dstRoot = if ($isExe) { $appDir } else { $pkgDir }
+            $dst = Join-Path $dstRoot $to
             if (Test-Path -LiteralPath $src -PathType Container) {
                 Copy-TreeFiltered $src $dst
             }
@@ -213,7 +216,8 @@ function Invoke-Build($manifest, [string]$only) {
 
         Copy-Item -LiteralPath (Join-Path $SrcRoot $cfg.readme) -Destination (Join-Path $pkgDir "先看我.md") -Force
 
-        Set-Content -LiteralPath (Join-Path $pkgDir "version.txt") -Value "$($cfg.package) $ver" -Encoding ASCII
+        $verDir = if ($isExe) { $appDir } else { $pkgDir }
+        Set-Content -LiteralPath (Join-Path $verDir "version.txt") -Value "$($cfg.package) $ver" -Encoding ASCII
 
         # 统计与哈希只看包内声明文件，跳过 .deps 和运行时目录
         $excludeTop = @(".deps", "chrome-profile", "logs", "tmp", "data")
