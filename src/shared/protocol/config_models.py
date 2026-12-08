@@ -96,17 +96,24 @@ class SystemPermissions(BaseModel):
     service: bool = True
 
 
+class BrowserPermissions(BaseModel):
+    read: bool = True  # tabs/snapshot/get_text/screenshot/bookmarks/history
+    control: bool = True  # open/navigate/close
+
+
 class Permissions(BaseModel):
     db: DbPermissions = Field(default_factory=DbPermissions)
     files: FilePermissions = Field(default_factory=FilePermissions)
     exec: ExecPermissions = Field(default_factory=ExecPermissions)
     system: SystemPermissions = Field(default_factory=SystemPermissions)
+    browser: BrowserPermissions = Field(default_factory=BrowserPermissions)
 
 
 class DatabaseConfig(BaseModel):
     connectionString: str = ""
     commandTimeout: int = 30
     maxRows: int = 200
+    readOnly: bool = False
 
 
 class AgentConfig(BaseModel):

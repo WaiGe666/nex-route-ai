@@ -243,6 +243,7 @@ const PERM_GROUPS=[
   {key:'exec',title:'命令执行',items:[['shell','执行命令'],['python','执行 Python']]},
   {key:'files',title:'文件操作',items:[['read','读取/列目录'],['write','写入/上传'],['delete','删除文件'],['download','下载']]},
   {key:'system',title:'系统操作',items:[['service','启停服务']]},
+  {key:'browser',title:'浏览器',items:[['read','读取/截图/书签'],['control','打开/跳转/关闭标签页']]},
 ];
 const DB_ROWS=[
   {label:'数据查询',items:[['select','SELECT']]},
@@ -301,6 +302,7 @@ function renderSettings(){
     ${db.configured?`<div class="hint">当前：<span class="mono">${esc(db.preview)}</span></div>`:''}
     <label class="hint" style="display:block;margin:10px 0 6px">连接串</label>
     <input id="f-conn" style="width:100%" placeholder="Server=localhost;Database=TIS_HF_CAIJI;Integrated Security=True;TrustServerCertificate=True"/>
+    <label class="hint" style="display:block;margin-top:10px"><input type="checkbox" id="f-ro" ${db.readOnly?'checked':''}/> 只读模式（只允许 SELECT，写入/结构变更全部拒绝，连接串用只读账号更稳）</label>
     <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
       <button class="btn pri" onclick="saveDb()">保存</button>
       <button class="btn" onclick="testDb()">测试连接</button>
@@ -320,7 +322,7 @@ function renderSettings(){
 async function saveDb(){
   const conn=$('#f-conn').value.trim();
   if(!conn){toast('连接串不能为空',true);return;}
-  try{await api('/admin/api/database',{method:'PUT',body:JSON.stringify({connectionString:conn})});
+  try{await api('/admin/api/database',{method:'PUT',body:JSON.stringify({connectionString:conn,readOnly:$('#f-ro').checked})});
     toast('已保存');await refresh();renderSettings();}catch(e){toast(e.message,true);}
 }
 async function testDb(){

@@ -41,7 +41,10 @@ class TransferManager:
             raise RelayError(ErrorCode.E_TRANSFER, "unknown transfer")
         return json.loads(p.read_text(encoding="utf-8"))
 
-    def upload_start(self, data: dict) -> dict:
+    def upload_start(self, data: dict, guard: PathGuard) -> dict:
+        remote_path = data.get("remotePath", "")
+        if remote_path:
+            guard.check(remote_path)
         transfer_id = data.get("transferId") or uuid.uuid4().hex
         meta = {
             "kind": "upload",

@@ -60,6 +60,7 @@ _PERM_BY_ACTION = {
     "file_list": ("files", "read"),
     "file_stat": ("files", "read"),
     "file_search": ("files", "read"),
+    "log_tail": ("files", "read"),
     "file_delete": ("files", "delete"),
     "file_upload_start": ("files", "write"),
     "file_upload_chunk": ("files", "write"),
@@ -69,6 +70,15 @@ _PERM_BY_ACTION = {
     "file_download_chunk": ("files", "download"),
     "file_download_cancel": ("files", "download"),
     "service_control": ("system", "service"),
+    "browser_tabs": ("browser", "read"),
+    "browser_snapshot": ("browser", "read"),
+    "browser_get_text": ("browser", "read"),
+    "browser_screenshot": ("browser", "read"),
+    "browser_bookmarks": ("browser", "read"),
+    "browser_history": ("browser", "read"),
+    "browser_open": ("browser", "control"),
+    "browser_navigate": ("browser", "control"),
+    "browser_close": ("browser", "control"),
 }
 
 
@@ -118,6 +128,8 @@ class Runtime:
         from relay_agent.agent_core.sqlguard import classify
 
         kind = classify(sql)
+        if self.config.database.readOnly and kind not in ("select", "comment"):
+            raise RelayError(ErrorCode.E_TOOL_DENIED, "database is read-only")
         if not getattr(self.config.permissions.db, kind):
             raise RelayError(ErrorCode.E_TOOL_DENIED, f"permissions.db.{kind}=false")
         return kind

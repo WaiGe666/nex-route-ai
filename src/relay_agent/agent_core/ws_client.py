@@ -146,7 +146,7 @@ class AgentClient:
                 )
                 result["statement"] = kind
             elif action == "file_upload_start":
-                result = self.transfers.upload_start(data)
+                result = self.transfers.upload_start(data, guard)
             elif action == "file_upload_chunk":
                 result = self.transfers.upload_chunk(
                     data.get("transferId", ""), int(data.get("chunkIndex") or 0), data.get("chunkData", "")
