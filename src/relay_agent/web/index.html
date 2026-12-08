@@ -243,32 +243,35 @@ const PERM_GROUPS=[
   {key:'exec',title:'命令执行',items:[['shell','执行命令'],['python','执行 Python']]},
   {key:'files',title:'文件操作',items:[['read','读取/列目录'],['write','写入/上传'],['delete','删除文件'],['download','下载']]},
   {key:'system',title:'系统操作',items:[['service','启停服务']]},
-  {key:'db',title:'数据库',items:[['select','SELECT'],['insert','INSERT'],['update','UPDATE'],['delete','DELETE'],['merge','MERGE'],['create','CREATE'],['alter','ALTER'],['drop','DROP'],['truncate','TRUNCATE'],['exec','EXEC'],['comment','注释']]},
+];
+const DB_ROWS=[
+  {label:'数据查询',items:[['select','SELECT']]},
+  {label:'数据写入',items:[['insert','INSERT'],['update','UPDATE'],['delete','DELETE'],['merge','MERGE']]},
+  {label:'结构变更',items:[['create','CREATE'],['alter','ALTER'],['drop','DROP'],['truncate','TRUNCATE']]},
+  {label:'注释',items:[['comment','表 / 列注释 MS_Description']]},
+  {label:'存储过程',items:[['exec','执行存储过程（EXEC）']]},
 ];
 function pill(on,label,onclick){
   return `<div class="pill ${on?'':'off'}" onclick="${onclick}"><span class="dot">${on?'✓':'×'}</span>${esc(label)}</div>`;
 }
 function renderPerms(){
   const p=S.perms.permissions||{}, sw=S.perms.switches||{};
-  const rows=PERM_GROUPS.map(g=>`<div class="perm-row">
-    <div class="label">${g.title}</div>
-    <div class="body"><div class="perm-grid">
-      ${g.items.map(([k,label])=>pill(!!(p[g.key]&&p[g.key][k]),label,`togglePerm('${g.key}','${k}')`)).join('')}
-    </div></div></div>`).join('');
   $('#content').innerHTML=`
   <div class="toolbar"><span class="hint">默认全开；改完点「保存」。中继侧 ClientId 的工具白名单是另一层，两层都放行才执行。</span>
     <div class="grow"></div><button class="btn" onclick="toggleAgent()">${sw.enableAgent?'总开关：已启用（点此关闭）':'总开关：已关闭（点此启用）'}</button>
     <button class="btn pri" onclick="savePerms()">保存</button></div>
   <div class="card">
     <h3 class="sec">命令 / 文件 / 系统</h3>
-    ${PERM_GROUPS.slice(0,3).map(g=>`<div class="perm-row"><div class="label">${g.title}</div><div class="body"><div class="perm-grid">
+    ${PERM_GROUPS.map(g=>`<div class="perm-row"><div class="label">${g.title}</div><div class="body"><div class="perm-grid">
       ${g.items.map(([k,label])=>pill(!!(p[g.key]&&p[g.key][k]),label,`togglePerm('${g.key}','${k}')`)).join('')}
     </div></div></div>`).join('')}
   </div>
   <div class="card" style="margin-top:14px">
     <h3 class="sec">数据库语句权限</h3>
-    <div class="hint" style="margin-bottom:8px">只有下面的「数据库」连接配置好、AI 通过 db_query 工具调用时才生效；直接跑 shell 里的 SQL 不受这里控制。</div>
-    <div class="perm-grid">${PERM_GROUPS[3].items.map(([k,label])=>pill(!!(p.db&&p.db[k]),label,`togglePerm('db','${k}')`)).join('')}</div>
+    <div class="hint" style="margin-bottom:10px">只有下面的「数据库」连接配置好、AI 通过 db_query 工具调用时才生效；直接跑 shell 里的 SQL 不受这里控制。</div>
+    ${DB_ROWS.map(row=>`<div class="perm-row"><div class="label">${row.label}</div><div class="body"><div class="perm-grid">
+      ${row.items.map(([k,label])=>pill(!!(p.db&&p.db[k]),label,`togglePerm('db','${k}')`)).join('')}
+    </div></div></div>`).join('')}
   </div>`;
 }
 function togglePerm(group,key){
