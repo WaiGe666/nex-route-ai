@@ -72,6 +72,9 @@ tbody tr:hover td{background:#f8fbff}
 pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:460px;overflow:auto;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
 .code{background:#f6f8fa;border:1px solid var(--line);border-radius:8px;padding:12px;font:12px/1.6 Consolas,monospace;white-space:pre-wrap;word-break:break-all;color:#24292f}
 .hint{color:var(--muted);font-size:12px}
+.note-input{width:130px;padding:4px 8px;font-size:12px;border:1px solid transparent;background:transparent}
+.note-input:hover{border-color:var(--line);background:#fff}
+.note-input:focus{border-color:var(--pri);background:#fff}
 .row{display:flex;gap:12px}.row>*{flex:1}
 .pager{display:flex;align-items:center;gap:12px;margin-top:12px;justify-content:flex-end}
 /* modal / toast */
@@ -312,7 +315,7 @@ function renderServers(){
     <th title="目标机上 RelayAgent.exe 的版本号">Agent 版本</th><th>状态</th><th>操作</th></tr></thead><tbody>
   ${pg.items.map(s=>`<tr>
     <td>${esc(s.name||'-')}</td>
-    <td>${s.note?esc(s.note):'<span class="hint" style="cursor:pointer" onclick=\'serverDlg("${esc(s.serverId)}")\'>点击添加</span>'}</td>
+    <td><input class="note-input" value="${esc(s.note||'')}" placeholder="点击填写" onchange='saveNote("${esc(s.serverId)}", this.value)'/></td>
     <td class="mono">${esc(s.lastIp||'-')}</td>
     <td class="mono">${esc(s.serverId)} <button class="btn sm ghost" onclick="copyText('${esc(s.serverId)}')">复制</button></td>
     <td>${esc(s.agentVersion||'-')}</td>
@@ -321,6 +324,10 @@ function renderServers(){
     <td><button class="btn sm" onclick='serverDlg("${esc(s.serverId)}")'>编辑</button>
       <button class="btn sm danger" onclick='delServer("${esc(s.serverId)}")'>删除</button></td></tr>`).join('')}
   </tbody></table>${pager('srvPage',pg.page,pg.total)}`:`<div class="empty"><b>暂无服务器</b>目标机装好 Agent 并启动后会自动出现在这里。</div>`}`;
+}
+async function saveNote(id, note){
+  try{await api('/servers/'+id,{method:'PUT',body:JSON.stringify({note:note.trim()})});
+    toast('备注已保存');await refreshCore();}catch(e){toast(e.message,true);}
 }
 function serverDlg(id){const s=S.servers.find(x=>x.serverId===id)||{};
   modal(`<h3>编辑服务器</h3><div class="dlg-sub">${esc(s.name||s.serverId)} · <span class="mono">${esc(s.serverId)}</span></div>
