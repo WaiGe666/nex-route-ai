@@ -11,7 +11,7 @@ RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 b
    - 注册密钥（留空自动生成）
 3. 点"开始安装"，窗口内逐行显示 5 步进度，成功后自动打开面板。
 
-失败会自动回滚（删服务、删刚生成的配置），窗口里显示 `[失败]`，详见 `logs\install.log`。
+失败会自动回滚（删服务、删刚生成的配置），窗口里显示 `[失败]`，详见 `_app\logs\install.log`。
 
 ## 登录
 - 地址：`http://127.0.0.1:10100/admin/`
@@ -25,7 +25,7 @@ RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 b
 - 用公网地址打开 → 公网地址
 - 用 `127.0.0.1` 打开 → 只能本机用
 
-想固定公网地址，在 `relay_server\data\relay.yaml` 顶部加：
+想固定公网地址，在 `_app\relay_server\data\relay.yaml` 顶部加：
 
 ```yaml
 publicUrl: "http://<中转机公网IP>:10100"
@@ -64,7 +64,7 @@ publicUrl: "http://<中转机公网IP>:10100"
 ## 运行信息
 
 - 服务名：`RelayExecServer`（Automatic，崩溃 10 秒重启）
-- 日志：`logs\`（WinSW）、`relay_server\logs\`（应用）
-- 配置：`relay_server\data\relay.yaml`
+- 日志：`_app\logs\`（WinSW）、`_app\relay_server\logs\`（应用）
+- 配置：`_app\relay_server\data\relay.yaml`
 
 > 开放 10100 给公网有风险：请在云安全组收敛来源 IP；密码和注册密钥不要用默认值。

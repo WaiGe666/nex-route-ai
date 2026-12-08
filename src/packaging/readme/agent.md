@@ -37,8 +37,8 @@ RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 b
 - 服务名：`RelayExecAgent`（Automatic，崩溃 10 秒重启）
 - 本地接口：`127.0.0.1:10101`
 - Chrome 调试：`127.0.0.1:9222`（Agent 启动时自动拉起，profile 在 `chrome-profile\`）
-- 日志：`logs\`、`relay_agent\logs\agent.log`
-- 配置：`relay_agent\config\agent_config.json`
+- 日志：`_app\logs\`、`_app\relay_agent\logs\agent.log`
+- 配置：`_app\relay_agent\config\agent_config.json`
 
 ## 权限
 
