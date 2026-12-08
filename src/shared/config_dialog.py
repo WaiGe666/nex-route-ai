@@ -1,76 +1,152 @@
-"""首次安装的配置窗口（tkinter）。"""
+"""首次安装窗口：填参数 -> 窗口内逐行显示安装进度。"""
+import threading
 import tkinter as tk
 from tkinter import ttk
 
 DEFAULT_PORT = "10100"
-DEFAULT_PATHS = r"D:\TIS,D:\Relay"
+DEFAULT_PATHS = [r"D:\TIS", r"D:\Relay"]
 
 
-def ask_config(exe_title: str = "RelayExec 中继平台", auto_close_ms: int = 0) -> dict | None:
-    """弹出配置窗口，返回 {port,password,enroll,pathAllow}；取消返回 None。"""
-    result: dict = {}
+def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dict | None:
+    """install_fn(values, log) -> dict；返回 {ok, error, info}。
 
+    values: {port, password, enroll}
+    log(msg): 线程安全地把一行写到窗口日志区
+    """
+    state: dict = {"ok": False, "error": "", "info": None}
     root = tk.Tk()
-    root.title(f"{exe_title} - 安装")
+    root.title(f"{title} - 首次安装")
     root.resizable(False, False)
-    root.geometry("460x300")
-    if auto_close_ms:
-        root.after(auto_close_ms, root.destroy)
+    root.geometry("560x430")
 
-    frame = ttk.Frame(root, padding=18)
+    frame = ttk.Frame(root, padding=16)
     frame.pack(fill="both", expand=True)
 
-    ttk.Label(frame, text=exe_title, font=("Microsoft YaHei", 14, "bold")).grid(
-        row=0, column=0, columnspan=2, sticky="w", pady=(0, 4)
+    ttk.Label(frame, text=title, font=("Microsoft YaHei", 15, "bold")).pack(anchor="w")
+    ttk.Label(frame, text="首次安装：填端口和密码，点“开始安装”。", foreground="#666").pack(
+        anchor="w", pady=(2, 12)
     )
-    ttk.Label(frame, text="首次安装：填写下面的参数，点“开始安装”。", foreground="#666").grid(
-        row=1, column=0, columnspan=2, sticky="w", pady=(0, 12)
-    )
+
+    form = ttk.Frame(frame)
+    form.pack(fill="x")
 
     port_var = tk.StringVar(value=DEFAULT_PORT)
     pw_var = tk.StringVar()
     enroll_var = tk.StringVar()
-    path_var = tk.StringVar(value=DEFAULT_PATHS)
 
-    rows = [
-        ("监听端口", port_var, "默认 10100"),
-        ("管理员密码", pw_var, "留空则随机生成"),
-        ("注册密钥", enroll_var, "留空则随机生成"),
-        ("允许目录", path_var, "逗号分隔"),
-    ]
-    for i, (label, var, hint) in enumerate(rows, start=2):
-        ttk.Label(frame, text=label).grid(row=i, column=0, sticky="w", pady=4)
-        entry = ttk.Entry(frame, textvariable=var, width=32)
-        entry.grid(row=i, column=1, sticky="we", pady=4)
-        ttk.Label(frame, text=hint, foreground="#999", font=("Microsoft YaHei", 8)).grid(
-            row=i, column=2, sticky="w", padx=(8, 0)
-        )
-        if label == "管理员密码":
-            entry.focus_set()
+    ttk.Label(form, text="监听端口").grid(row=0, column=0, sticky="w", pady=5)
+    port_entry = ttk.Entry(form, textvariable=port_var, width=18)
+    port_entry.grid(row=0, column=1, sticky="w", pady=5)
+    ttk.Label(form, text="默认 10100", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+        row=0, column=2, sticky="w", padx=8
+    )
 
-    btn_row = ttk.Frame(frame)
-    btn_row.grid(row=6, column=0, columnspan=3, sticky="e", pady=(16, 0))
+    ttk.Label(form, text="管理员密码").grid(row=1, column=0, sticky="w", pady=5)
+    pw_entry = ttk.Entry(form, textvariable=pw_var, width=28, show="*")
+    pw_entry.grid(row=1, column=1, columnspan=2, sticky="w", pady=5)
+    pw_entry.focus_set()
 
-    def on_ok() -> None:
+    ttk.Label(form, text="注册密钥").grid(row=2, column=0, sticky="w", pady=5)
+    enroll_entry = ttk.Entry(form, textvariable=enroll_var, width=28)
+    enroll_entry.grid(row=2, column=1, columnspan=2, sticky="w", pady=5)
+    ttk.Label(form, text="留空自动生成", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+        row=2, column=3, sticky="w", padx=8
+    )
+
+    btns = ttk.Frame(frame)
+    btns.pack(fill="x", pady=(10, 8))
+    start_btn = ttk.Button(btns, text="开始安装", width=14)
+    start_btn.pack(side="left")
+
+    log_box = tk.Text(frame, height=12, font=("Consolas", 9), bg="#0f172a", fg="#d1e7ff", relief="flat")
+    log_box.pack(fill="both", expand=True, pady=(6, 0))
+    log_box.configure(state="disabled")
+
+    def log(msg: str) -> None:
+        def append() -> None:
+            log_box.configure(state="normal")
+            log_box.insert("end", f"{msg}\n")
+            log_box.see("end")
+            log_box.configure(state="disabled")
+
+        root.after(0, append)
+
+    def set_busy(busy: bool) -> None:
+        state_flag = "disabled" if busy else "normal"
+        port_entry.configure(state=state_flag)
+        pw_entry.configure(state=state_flag)
+        enroll_entry.configure(state=state_flag)
+        start_btn.configure(state=state_flag)
+
+    def finish() -> None:
+        set_busy(False)
+        if state["ok"]:
+            info = state["info"] or {}
+            port = info.get("port", DEFAULT_PORT)
+            password = info.get("password", "")
+            start_btn.configure(text="打开面板", command=lambda: _open_panel(port))
+            log("")
+            log("=" * 46)
+            log("安装成功")
+            log(f"面板：http://127.0.0.1:{port}/admin/")
+            log("账号：admin")
+            log(f"密码：{password}")
+            log("（也写入了安装目录的 首次安装.txt）")
+            log("=" * 46)
+            _open_panel(port)
+        else:
+            log("")
+            log(f"[失败] 已回滚到安装前状态：{state['error']}")
+            log("详见 logs\\install.log")
+            start_btn.configure(text="重试", command=on_start)
+
+    def _open_panel(port: int) -> None:
+        try:
+            import os
+
+            os.startfile(f"http://127.0.0.1:{port}/admin/")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def worker(values: dict) -> None:
+        try:
+            info = install_fn(values, log)
+            state.update(ok=True, info=info or {})
+        except Exception as exc:  # noqa: BLE001
+            state.update(ok=False, error=str(exc))
+        finally:
+            root.after(0, finish)
+
+    def on_start() -> None:
         port_text = port_var.get().strip()
         if not port_text.isdigit() or not (1 <= int(port_text) <= 65535):
-            from tkinter import messagebox
-
-            messagebox.showerror("参数错误", "端口必须是 1-65535 的数字")
+            log("[错误] 端口必须是 1-65535 的数字")
             return
-        result.update(
-            port=int(port_text),
-            password=pw_var.get(),
-            enroll=enroll_var.get(),
-            pathAllow=[p.strip() for p in path_var.get().split(",") if p.strip()],
-        )
-        root.destroy()
+        if not pw_var.get().strip():
+            log("[错误] 请填写管理员密码")
+            return
+        start_btn.configure(text="安装中...")
+        set_busy(True)
+        log(f"开始安装（端口 {port_text}）...")
+        values = {
+            "port": int(port_text),
+            "password": pw_var.get().strip(),
+            "enroll": enroll_var.get().strip(),
+            "pathAllow": DEFAULT_PATHS,
+        }
+        threading.Thread(target=worker, args=(values,), daemon=True).start()
 
-    def on_cancel() -> None:
-        root.destroy()
-
-    ttk.Button(btn_row, text="开始安装", command=on_ok).pack(side="left", padx=(0, 8))
-    ttk.Button(btn_row, text="取消", command=on_cancel).pack(side="left")
-    root.protocol("WM_DELETE_WINDOW", on_cancel)
+    start_btn.configure(command=on_start)
+    root.protocol("WM_DELETE_WINDOW", root.destroy)
     root.mainloop()
-    return result or None
+    return state
+
+
+def selftest() -> None:
+    """验证 tkinter 在 exe 里可用：开窗口，1.5 秒自动关。"""
+    root = tk.Tk()
+    root.title("tk selftest")
+    root.geometry("240x120")
+    tk.Label(root, text="tkinter ok").pack(expand=True)
+    root.after(1500, root.destroy)
+    root.mainloop()

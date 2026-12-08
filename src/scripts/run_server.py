@@ -109,6 +109,45 @@ def _run_foreground() -> None:
     )
 
 
+def _do_install(values: dict, log) -> dict:
+    """在窗口的后台线程里执行安装；失败回滚后抛出。"""
+    port = int(values["port"])
+    password = values["password"]
+    enroll = (values.get("enroll") or "").strip() or secrets.token_hex(12)
+    paths = values.get("pathAllow") or [r"D:\TIS", r"D:\Relay"]
+
+    if not service.has_winsw():
+        raise RuntimeError("缺少 WinSW.exe，无法注册为 Windows 服务")
+
+    try:
+        log("[1/5] 写入配置 relay.yaml ...")
+        _write_config(port, password, enroll, paths)
+
+        log("[2/5] 注册 Windows 服务 RelayExecServer ...")
+        service.install_service(SERVICE_NAME, EXE_NAME)
+
+        log("[3/5] 等待面板响应 ...")
+        if not _wait_healthz(port, 30):
+            raise RuntimeError("服务已注册，但 30 秒内 healthz 无响应")
+
+        log("[4/5] 写入首次安装信息 ...")
+        _write_first_install(password, enroll, port)
+        log("[5/5] 完成")
+        return {"port": port, "password": password}
+    except Exception:
+        # 一体化回滚：删服务 + 删刚生成的配置，恢复到安装前
+        try:
+            service.uninstall_service(SERVICE_NAME)
+        except Exception:  # noqa: BLE001
+            pass
+        for name in ("relay.yaml", "servers.yaml", "clients.yaml"):
+            try:
+                (DATA_DIR / name).unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
+
 def _install() -> None:
     if not service.is_admin():
         if service.elevate(["--install"]):
@@ -116,12 +155,9 @@ def _install() -> None:
         print("需要管理员权限才能注册服务。请右键“以管理员身份运行”。")
         return
 
-    had_config = RELAY_YAML.exists()
-    had_service = service.service_exists(SERVICE_NAME)
-
-    # 已安装：只启动服务并打开面板
-    if had_config:
-        if not had_service:
+    # 已安装：直接启动服务并打开面板
+    if RELAY_YAML.exists():
+        if not service.service_exists(SERVICE_NAME):
             service.install_service(SERVICE_NAME, EXE_NAME)
         else:
             service.start_service(SERVICE_NAME)
@@ -129,54 +165,8 @@ def _install() -> None:
         service.open_panel(int(cfg.get("port") or 10100))
         return
 
-    # 首次安装：配置窗口
-    values = config_dialog.ask_config()
-    if not values:
-        return
-
-    port = int(values["port"])
-    password = (values.get("password") or "").strip() or secrets.token_urlsafe(9)[:12]
-    enroll = (values.get("enroll") or "").strip() or secrets.token_hex(12)
-    paths = values.get("pathAllow") or [r"D:\TIS", r"D:\Relay"]
-
-    if not service.has_winsw():
-        _msg("缺少 WinSW.exe，无法注册为 Windows 服务。")
-        return
-
-    try:
-        print(f"正在写入配置（端口 {port}）...")
-        _write_config(port, password, enroll, paths)
-        print("正在注册服务 RelayExecServer ...")
-        service.install_service(SERVICE_NAME, EXE_NAME)
-        if not _wait_healthz(port, 30):
-            raise RuntimeError("服务已注册但 healthz 无响应")
-    except Exception as exc:  # noqa: BLE001
-        # 一体化回滚：失败就恢复到安装前，不留半成品
-        try:
-            service.uninstall_service(SERVICE_NAME)
-        except Exception:  # noqa: BLE001
-            pass
-        if not had_config:
-            for name in ("relay.yaml", "servers.yaml", "clients.yaml"):
-                try:
-                    (DATA_DIR / name).unlink(missing_ok=True)
-                except OSError:
-                    pass
-        _msg(
-            f"安装失败，已回滚到安装前状态。\n\n{exc}\n\n"
-            "详见 logs\\install.log"
-        )
-        return
-
-    _write_first_install(password, enroll, port)
-    service.open_panel(port)
-    _msg(
-        f"安装成功！\n\n"
-        f"面板：http://127.0.0.1:{port}/admin/\n"
-        f"账号：admin\n"
-        f"密码：{password}\n\n"
-        "以上信息也写入了安装目录的 首次安装.txt"
-    )
+    # 首次安装：窗口里填参数、看进度
+    config_dialog.run_install_window(_do_install)
 
 
 def _reset_password() -> None:
@@ -210,8 +200,8 @@ def main() -> None:
     if "--test-tk" in args:
         from shared import config_dialog
 
-        values = config_dialog.ask_config(auto_close_ms=1500)
-        print(f"tk ok, values={values}")
+        config_dialog.selftest()
+        print("tk ok")
         return
     if "--service" in args or "--run" in args:
         _run_foreground()
