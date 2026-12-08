@@ -42,29 +42,42 @@ def _config_path() -> Path:
 
 
 def _ensure_config() -> bool:
-    if _config_path().exists():
-        return True
     pkg = _access_package()
-    if not pkg.get("relayUrl") or not pkg.get("enrollSecret"):
-        _message(
-            "RelayExec Agent",
-            "未找到接入包。\n\n"
-            "请在中转机面板点「生成接入包」，把内容保存为 relay-access.json，"
-            "放到本程序所在目录，然后重新双击 RelayAgent.exe。",
+    cfg_path = _config_path()
+    cfg: AgentConfig | None = None
+    if cfg_path.exists():
+        try:
+            cfg = AgentConfig(**json.loads(cfg_path.read_text(encoding="utf-8-sig")))
+        except Exception:  # noqa: BLE001
+            cfg = None
+
+    # 有接入包就以它为准（覆盖地址/密钥，并重新注册）
+    if pkg.get("relayUrl") and pkg.get("enrollSecret"):
+        if cfg is None:
+            cfg = AgentConfig(
+                localToken=secrets.token_hex(16),
+                pythonPath="",
+                pathAllow=[],
+            )
+        cfg.relayUrl = pkg["relayUrl"]
+        cfg.agentSecret = pkg["enrollSecret"]
+        cfg.serverId = ""
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(
+            json.dumps(cfg.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        return False
-    cfg = AgentConfig(
-        relayUrl=pkg["relayUrl"],
-        agentSecret=pkg["enrollSecret"],
-        localToken=secrets.token_hex(16),
-        pythonPath="",
-        pathAllow=[],
+        return True
+
+    if cfg is not None:
+        return True
+
+    _message(
+        "RelayExec Agent",
+        "未找到接入包。\n\n"
+        "请在中转机面板点「生成接入包」，把内容保存为 relay-access.json，"
+        "放到本程序所在目录，然后重新双击 RelayAgent.exe。",
     )
-    _config_path().parent.mkdir(parents=True, exist_ok=True)
-    _config_path().write_text(
-        json.dumps(cfg.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    return True
+    return False
 
 
 def _run_foreground() -> None:
