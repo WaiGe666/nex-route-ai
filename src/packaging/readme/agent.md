@@ -52,6 +52,12 @@ RelayExec v1.1.0 · **双击 exe 即可**，不需要装 Python，也不需要 b
 
 ## 权限
 
+- **默认关闭**：执行命令、执行 Python、文件删除、数据库 DELETE/DROP/TRUNCATE
+- 需要放开时打开面板「权限」页对应项，顶部会显示"⚠ 运维模式"
+- 用完点「一键切换受控模式」把高危项全部关回去
 - `pathAllow` 默认空 = 不限制文件路径
-- `enableFileDelete`、`enableSystemOp` 默认关闭
-- 要收紧就改 `agent_config.json` 后重启服务
+- 要收紧就改 `_app\relay_agent\config\agent_config.json` 后重启服务
+
+## 本地管理面板
+
+浏览器打开 `http://127.0.0.1:10101/admin/`，用安装时设置的账号密码登录。可看执行记录、改权限、配数据库连接。

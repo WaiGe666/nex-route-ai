@@ -55,6 +55,15 @@ tbody tr:hover td{background:#f8fbff}
 .badge{display:inline-block;padding:1px 9px;border-radius:10px;font-size:11px;color:#fff}
 .badge.on{background:var(--ok)}.badge.off{background:#c0c4cc}.badge.fail{background:var(--err)}
 .hint{color:var(--muted);font-size:12px}
+.banner{padding:10px 22px;font-size:13px;border-bottom:1px solid var(--line)}
+.banner.mode-ok{background:#f0f9eb;color:#529b2e}
+.banner.mode-warn{background:#fef0f0;color:#c45656}
+.pill.high{border-color:#f56c6c}
+.pill.high .dot{background:var(--err)}
+.pill.high.off{border-color:#dcdfe6}
+.pill .risk{font-size:10px;color:var(--err);margin-left:2px}
+.perm-note{font-size:11px;color:#a8b3c0;margin:-4px 0 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:16px}
 .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
 .toolbar .grow{flex:1}
 .empty{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:40px;text-align:center;color:var(--muted)}
@@ -114,6 +123,7 @@ pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:
       <button class="btn sm" onclick="refresh()">刷新</button>
       <button class="btn sm" onclick="logout()">退出</button>
     </header>
+    <div id="modeBanner" class="banner mode-ok hidden"></div>
     <div class="content" id="content"></div>
   </div>
 </div>
@@ -176,7 +186,35 @@ async function refresh(){
     const [ov,pm,db]=await Promise.all([api('/admin/api/overview'),api('/admin/api/permissions'),api('/admin/api/database')]);
     S.ov=ov;S.perms=pm;S.db=db;
     const chip=$('#connChip');chip.textContent='连接：'+(ov.connected?'已连中继':'未连接');chip.className='chip '+(ov.connected?'ok':'off');
+    renderBanner();
   }catch(e){}
+}
+function riskList(){
+  const p=S.perms.permissions||{};
+  const out=[];
+  if(p.exec&&p.exec.shell) out.push('exec.shell');
+  if(p.exec&&p.exec.python) out.push('exec.python');
+  if(p.files&&p.files.delete) out.push('files.delete');
+  if(p.db&&p.db.delete) out.push('db.delete');
+  if(p.db&&p.db.drop) out.push('db.drop');
+  if(p.db&&p.db.truncate) out.push('db.truncate');
+  return out;
+}
+function renderBanner(){
+  const el=$('#modeBanner'); if(!el) return;
+  const risk=riskList();
+  el.classList.remove('hidden');
+  if(!risk.length){
+    el.className='banner mode-ok';
+    el.textContent='受控模式：自由命令和删除操作已关闭，只允许结构化工具（db_query / 文件 / 服务 / 浏览器）';
+  }else{
+    el.className='banner mode-warn';
+    el.textContent='⚠ 运维模式：已开启 '+risk.join('、')+' —— 这些权限会绕过其他限制，用完请点「一键切换受控模式」';
+  }
+}
+async function setControlled(){
+  if(!confirm('把命令执行、文件删除、数据库删除/结构变更全部关闭？')) return;
+  try{await api('/admin/api/permissions/controlled',{method:'POST'});toast('已切换为受控模式');await refresh();render();}catch(e){toast(e.message,true);}
 }
 function render(){
   const [t,s]=PAGES[S.page];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;
@@ -191,6 +229,7 @@ function renderOverview(){
     <div class="card"><div class="cap">serverId</div><div class="val mono" style="font-size:15px">${esc(o.serverId||'-')}</div><div class="desc">中继分配的机器标识</div></div>
     <div class="card"><div class="cap">执行记录</div><div class="val">${o.records??0}</div><div class="desc">本地保留最近 2000 条</div></div>
     <div class="card"><div class="cap">数据库</div><div class="val" style="font-size:16px">${o.databaseConfigured?'已配置':'未配置'}</div><div class="desc">在「设置」里填连接串</div></div>
+    <div class="card"><div class="cap">受控状态</div><div class="val" style="font-size:16px;color:${riskList().length?'var(--err)':'var(--ok)'}">${riskList().length?'运维模式':'受控模式'}</div><div class="desc">${riskList().length?('已开启：'+riskList().join('、')):'自由命令和删除已关闭'}</div></div>
   </div>
   <div class="card">
     <h3 class="sec">最近执行</h3>
@@ -240,38 +279,42 @@ function recDlg(i){
 }
 /* ---------- permissions ---------- */
 const PERM_GROUPS=[
-  {key:'exec',title:'命令执行',items:[['shell','执行命令'],['python','执行 Python']]},
-  {key:'files',title:'文件操作',items:[['read','读取/列目录'],['write','写入/上传'],['delete','删除文件'],['download','下载']]},
-  {key:'system',title:'系统操作',items:[['service','启停服务']]},
-  {key:'browser',title:'浏览器',items:[['read','读取/截图/书签'],['control','打开/跳转/关闭标签页']]},
+  {key:'exec',title:'命令执行',note:'关闭后 AI 无法执行任意命令，这是防绕过的前提',items:[['shell','执行命令',true],['python','执行 Python',true]]},
+  {key:'files',title:'文件操作',note:'删除默认关闭；读/写/下载可单独控制',items:[['read','读取/列目录'],['write','写入/上传'],['delete','删除文件',true],['download','下载']]},
+  {key:'system',title:'系统操作',note:'',items:[['service','启停服务']]},
+  {key:'browser',title:'浏览器',note:'',items:[['read','读取/截图/书签'],['control','打开/跳转/关闭标签页']]},
 ];
 const DB_ROWS=[
   {label:'数据查询',items:[['select','SELECT']]},
-  {label:'数据写入',items:[['insert','INSERT'],['update','UPDATE'],['delete','DELETE'],['merge','MERGE']]},
-  {label:'结构变更',items:[['create','CREATE'],['alter','ALTER'],['drop','DROP'],['truncate','TRUNCATE']]},
+  {label:'数据写入',items:[['insert','INSERT'],['update','UPDATE'],['delete','DELETE',true],['merge','MERGE']]},
+  {label:'结构变更',items:[['create','CREATE'],['alter','ALTER'],['drop','DROP',true],['truncate','TRUNCATE',true]]},
   {label:'注释',items:[['comment','表 / 列注释 MS_Description']]},
   {label:'存储过程',items:[['exec','执行存储过程（EXEC）']]},
 ];
-function pill(on,label,onclick){
-  return `<div class="pill ${on?'':'off'}" onclick="${onclick}"><span class="dot">${on?'✓':'×'}</span>${esc(label)}</div>`;
+function pill(on,label,onclick,high){
+  return `<div class="pill ${on?'':'off'} ${high?'high':''}" onclick="${onclick}"><span class="dot">${on?'✓':'×'}</span>${esc(label)}${high?'<span class="risk">高危</span>':''}</div>`;
 }
 function renderPerms(){
   const p=S.perms.permissions||{}, sw=S.perms.switches||{};
   $('#content').innerHTML=`
-  <div class="toolbar"><span class="hint">默认全开；改完点「保存」。中继侧 ClientId 的工具白名单是另一层，两层都放行才执行。</span>
-    <div class="grow"></div><button class="btn" onclick="toggleAgent()">${sw.enableAgent?'总开关：已启用（点此关闭）':'总开关：已关闭（点此启用）'}</button>
+  <div class="toolbar"><span class="hint">默认全关高危项；改完点「保存」。中继侧 ClientId 的工具白名单是另一层，两层都放行才执行。</span>
+    <div class="grow"></div>
+    <button class="btn" onclick="setControlled()">一键切换受控模式</button>
+    <button class="btn" onclick="toggleAgent()">${sw.enableAgent?'总开关：已启用':'总开关：已关闭'}</button>
     <button class="btn pri" onclick="savePerms()">保存</button></div>
   <div class="card">
-    <h3 class="sec">命令 / 文件 / 系统</h3>
-    ${PERM_GROUPS.map(g=>`<div class="perm-row"><div class="label">${g.title}</div><div class="body"><div class="perm-grid">
-      ${g.items.map(([k,label])=>pill(!!(p[g.key]&&p[g.key][k]),label,`togglePerm('${g.key}','${k}')`)).join('')}
-    </div></div></div>`).join('')}
+    <h3 class="sec">命令 / 文件 / 系统 / 浏览器</h3>
+    ${PERM_GROUPS.map(g=>`<div class="perm-row"><div class="label">${g.title}</div><div class="body">
+      ${g.note?`<div class="perm-note">${g.note}</div>`:''}
+      <div class="perm-grid">
+        ${g.items.map(([k,label,high])=>pill(!!(p[g.key]&&p[g.key][k]),label,`togglePerm('${g.key}','${k}')`,high)).join('')}
+      </div></div></div>`).join('')}
   </div>
   <div class="card" style="margin-top:14px">
     <h3 class="sec">数据库语句权限</h3>
-    <div class="hint" style="margin-bottom:10px">只有下面的「数据库」连接配置好、AI 通过 db_query 工具调用时才生效；直接跑 shell 里的 SQL 不受这里控制。</div>
+    <div class="hint" style="margin-bottom:10px">只有下面的「数据库」连接配置好、AI 通过 db_query 工具调用时才生效；直接跑 shell 里的 SQL 不受这里控制。删除/结构变更默认关闭。</div>
     ${DB_ROWS.map(row=>`<div class="perm-row"><div class="label">${row.label}</div><div class="body"><div class="perm-grid">
-      ${row.items.map(([k,label])=>pill(!!(p.db&&p.db[k]),label,`togglePerm('db','${k}')`)).join('')}
+      ${row.items.map(([k,label,high])=>pill(!!(p.db&&p.db[k]),label,`togglePerm('db','${k}')`,high)).join('')}
     </div></div></div>`).join('')}
   </div>`;
 }

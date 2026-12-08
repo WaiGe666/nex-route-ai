@@ -52,8 +52,8 @@ class RelayConfig(BaseModel):
 
 class Switches(BaseModel):
     enableAgent: bool = True
-    enableShellExec: bool = True
-    enablePythonExec: bool = True
+    enableShellExec: bool = False
+    enablePythonExec: bool = False
     enableFileUpload: bool = True
     enableFileDownload: bool = True
     enableFileDelete: bool = False
@@ -70,12 +70,12 @@ class DbPermissions(BaseModel):
     select: bool = True
     insert: bool = True
     update: bool = True
-    delete: bool = True
+    delete: bool = False
     merge: bool = True
     create: bool = True
     alter: bool = True
-    drop: bool = True
-    truncate: bool = True
+    drop: bool = False
+    truncate: bool = False
     exec: bool = True
     comment: bool = True
 
@@ -83,13 +83,13 @@ class DbPermissions(BaseModel):
 class FilePermissions(BaseModel):
     read: bool = True
     write: bool = True
-    delete: bool = True
+    delete: bool = False
     download: bool = True
 
 
 class ExecPermissions(BaseModel):
-    shell: bool = True
-    python: bool = True
+    shell: bool = False
+    python: bool = False
 
 
 class SystemPermissions(BaseModel):

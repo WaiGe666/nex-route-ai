@@ -214,6 +214,25 @@ def create_app(rt: Runtime) -> FastAPI:
         rt.update(cfg)
         return {"ok": True}
 
+    @app.post("/admin/api/permissions/controlled")
+    async def admin_controlled(
+        x_agent_token: str = Header(default="", alias="X-Agent-Token"),
+    ) -> dict:
+        """一键切受控模式：关掉所有高危项。"""
+        check_admin(x_agent_token)
+        cfg = rt.config.model_copy(deep=True)
+        cfg.switches.enableShellExec = False
+        cfg.switches.enablePythonExec = False
+        cfg.switches.enableFileDelete = False
+        cfg.permissions.exec.shell = False
+        cfg.permissions.exec.python = False
+        cfg.permissions.files.delete = False
+        cfg.permissions.db.delete = False
+        cfg.permissions.db.drop = False
+        cfg.permissions.db.truncate = False
+        rt.update(cfg)
+        return {"ok": True}
+
     @app.get("/admin/api/database")
     async def admin_get_db(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
         check_admin(x_agent_token)

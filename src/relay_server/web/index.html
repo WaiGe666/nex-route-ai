@@ -151,9 +151,9 @@ const PAGES={
 const NAV=[['overview','概览'],['servers','服务器'],['clients','客户端'],['tasks','执行记录'],['logs','运行日志'],['backups','配置备份']];
 const TOOL_GROUPS=[
   {name:'服务器查询',tools:{list_servers:'列出服务器',agent_status:'查看状态'}},
-  {name:'命令执行',tools:{exec_shell:'执行命令',exec_python:'执行 Python'}},
+  {name:'命令执行',tools:{exec_shell:'执行命令（高危）',exec_python:'执行 Python（高危）'}},
   {name:'任务管理',tools:{task_status:'查状态',task_output:'读输出',task_kill:'终止任务'}},
-  {name:'文件操作',tools:{file_list:'列目录',file_stat:'查信息',file_search:'搜索',file_delete:'删除文件',file_upload_start:'上传-开始',file_upload_chunk:'上传-分片',file_upload_finish:'上传-完成',file_upload_cancel:'上传-取消',file_download_start:'下载-开始',file_download_chunk:'下载-分片',file_download_cancel:'下载-取消'}},
+  {name:'文件操作',tools:{file_list:'列目录',file_stat:'查信息',file_search:'搜索',file_delete:'删除文件（默认关闭）',file_upload_start:'上传-开始',file_upload_chunk:'上传-分片',file_upload_finish:'上传-完成',file_upload_cancel:'上传-取消',file_download_start:'下载-开始',file_download_chunk:'下载-分片',file_download_cancel:'下载-取消'}},
   {name:'日志与服务',tools:{log_tail:'读日志',service_control:'启停服务'}},
   {name:'浏览器',tools:{browser_tabs:'列出标签页',browser_open:'打开网址',browser_navigate:'跳转',browser_snapshot:'元素树',browser_get_text:'取文本',browser_screenshot:'截图',browser_close:'关闭标签页',browser_bookmarks:'收藏夹',browser_history:'历史记录'}},
 ];
@@ -168,6 +168,13 @@ function fmtAgo(ts){
   return fmtTime(ts);
 }
 function srvName(id){const s=S.servers.find(x=>x.serverId===id);return s?esc(s.name||s.serverId):esc(id);}
+// 工具白名单为空 = 允许全部；这里把"允许全部"也算作高风险
+function riskyClients(){
+  return S.clients.filter(c=>{const t=c.allowTools||[];return t.length===0||t.includes('exec_shell')||t.includes('exec_python');});
+}
+function deleteClients(){
+  return S.clients.filter(c=>{const t=c.allowTools||[];return t.length===0||t.includes('file_delete');});
+}
 function toolLabel(n){for(const g of TOOL_GROUPS) if(g.tools[n]) return g.tools[n];return n;}
 function toolDesc(n){const t=S.tools.find(x=>x.name===n);return t?t.description:n;}
 function toast(msg,isErr){const d=document.createElement('div');d.className='toast'+(isErr?' err':'');d.textContent=msg;$('#toast').appendChild(d);setTimeout(()=>d.remove(),3200);}
@@ -240,6 +247,10 @@ function renderOverview(){
     <div class="card"><div class="cap">服务器总数</div><div class="val">${S.servers.length}</div><div class="desc">注册过的目标机总数</div></div>
     <div class="card"><div class="cap">今日执行</div><div class="val">${o.tasksToday??0}</div><div class="desc">今天 AI 调用工具的次数</div></div>
     <div class="card"><div class="cap">失败执行</div><div class="val" style="color:${o.tasksFailed?'var(--err)':'var(--ink)'}">${o.tasksFailed??0}</div><div class="desc">累计失败次数，可到「执行记录」查原因</div></div>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="cap">允许自由命令的客户端</div><div class="val" style="color:${riskyClients().length?'var(--err)':'var(--ok)'}">${riskyClients().length}</div><div class="desc">${riskyClients().length?('例如：'+riskyClients().slice(0,3).map(c=>c.clientId).join('、')):'没有客户端能执行任意命令'}</div></div>
+    <div class="card"><div class="cap">允许删除的客户端</div><div class="val" style="color:${deleteClients().length?'var(--warn)':'var(--ok)'}">${deleteClients().length}</div><div class="desc">${deleteClients().length?('例如：'+deleteClients().slice(0,3).map(c=>c.clientId).join('、')):'没有客户端能删除文件'}</div></div>
   </div>
   <div class="grid2">
     <div class="card">
@@ -360,9 +371,13 @@ function renderClients(){
     const srvTxt=sids.length?sids.map(id=>{const s=S.servers.find(x=>x.serverId===id);return esc(s?(s.name||s.serverId):id);}).join('、'):'<span class="badge fail">未绑定</span>';
     const tools=c.allowTools||[];
     const toolTxt=tools.length?`${tools.length} 项`:'全部';
+    const freeCmd=tools.length===0||tools.includes('exec_shell')||tools.includes('exec_python');
+    const canDel=tools.length===0||tools.includes('file_delete');
     return `<tr><td class="mono">${esc(c.clientId)}</td>
     <td>${esc(c.name||'-')}</td><td><span class="badge ${c.enable?'on':'off'}">${c.enable?'启用':'停用'}</span></td>
-    <td>${srvTxt}</td><td title="${esc(tools.map(toolLabel).join('、'))}">${toolTxt}</td>
+    <td>${srvTxt}</td><td title="${esc(tools.map(toolLabel).join('、'))}">${toolTxt}
+      ${freeCmd?' <span class="badge fail">含自由命令</span>':''}
+      ${canDel?' <span class="badge auto">含删除</span>':''}</td>
     <td><button class="btn sm" onclick='clientDlg("${esc(c.clientId)}")'>编辑</button>
       <button class="btn sm" onclick='copyMcp("${esc(c.clientId)}")'>复制 MCP</button>
       <button class="btn sm danger" onclick='delClient("${esc(c.clientId)}")'>删除</button></td></tr>`;}).join('')}
