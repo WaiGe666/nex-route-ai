@@ -77,7 +77,7 @@ async def put_settings(request: Request) -> dict:
     _auth(request)
     body = await request.json()
     fields = {}
-    for key in ("enrollEnabled", "enrollSecret", "syncWaitSeconds", "ipAllow"):
+    for key in ("enrollEnabled", "enrollSecret", "syncWaitSeconds", "ipAllow", "publicUrl"):
         if key in body:
             fields[key] = body[key]
     update_relay(fields)

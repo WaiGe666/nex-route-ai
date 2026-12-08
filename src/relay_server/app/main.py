@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from relay_server.app.api import admin, health, mcp, transfer
 from relay_server.app.context import AppContext
 from relay_server.app.ws.hub import AgentConn
-from relay_server.config.loader import LOG_DIR, save_servers
+from relay_server.config.loader import LOG_DIR, save_servers, update_relay
 from shared.paths import resource_path
 from shared.protocol.messages import AgentAuth, AgentMessage
 
@@ -41,11 +41,34 @@ async def _monitor(app: FastAPI) -> None:
                 ctx.audit.security(event="agent_offline", serverId=sid)
 
 
+def _detect_public_url(ctx: AppContext) -> None:
+    """首次启动自动探测公网 IP，写入 publicUrl，避免接入包写成 127.0.0.1。"""
+    cfg = ctx.settings.config
+    if cfg.publicUrl:
+        return
+    import urllib.request
+
+    for url in ("https://api.ipify.org", "https://ifconfig.me/ip"):
+        try:
+            with urllib.request.urlopen(url, timeout=3) as resp:
+                ip = resp.read().decode("utf-8", "ignore").strip()
+        except Exception:  # noqa: BLE001
+            continue
+        if ip and ip.count(".") == 3 and len(ip) <= 64:
+            try:
+                update_relay({"publicUrl": f"http://{ip}:{cfg.port}"})
+                ctx.settings.reload()
+            except Exception:  # noqa: BLE001
+                pass
+            return
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.ctx = AppContext.build()
     app.state.ctx.audit.archive()
     task = asyncio.create_task(_monitor(app))
+    asyncio.create_task(asyncio.to_thread(_detect_public_url, app.state.ctx))
     try:
         yield
     finally:

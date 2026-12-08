@@ -229,6 +229,8 @@ function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('已复制'
 function renderOverview(){
   const o=S.overview, on=S.servers.filter(x=>x.online).length;
   const host=location.host;
+  const pub=(S.settings.publicUrl||'').replace(/\/$/,'');
+  const wsUrl=pub?pub.replace(/^http/,'ws')+'/ws/agent':`ws://${host}/ws/agent`;
   $('#content').innerHTML=`
   <div class="cards">
     <div class="card"><div class="cap">在线 Agent</div><div class="val">${on}</div><div class="desc">当前连着的目标机数量</div></div>
@@ -243,9 +245,9 @@ function renderOverview(){
       <label class="field">注册密钥（给目标机装 Agent 用）</label>
       <div class="row"><input id="enrollSecretView" value="${esc(S.settings.enrollSecret||'')}" readonly/>
         <button class="btn sm" onclick="copyText(S.settings.enrollSecret||'')" style="flex:0 0 auto">复制</button></div>
-      <label class="field">Agent 中继地址</label>
-      <div class="row"><input value="ws://${esc(host)}/ws/agent" readonly/>
-        <button class="btn sm" onclick="copyText('ws://${esc(host)}/ws/agent')" style="flex:0 0 auto">复制</button></div>
+      <label class="field">Agent 中继地址（接入包里就是它）</label>
+      <div class="row"><input value="${esc(wsUrl)}" readonly/>
+        <button class="btn sm" onclick="copyText('${esc(wsUrl)}')" style="flex:0 0 auto">复制</button></div>
       <p class="hint" style="margin-top:10px">AI 客户端要能调用平台，必须先在「客户端」页添加 ClientId。</p>
     </div>
     <div class="card">
@@ -512,6 +514,8 @@ function settingsDlg(){
   <label class="field"><input type="checkbox" id="f-enroll" ${s.enrollEnabled?'checked':''}/> 允许 Agent 自动注册</label>
   <label class="field">注册密钥</label><input id="f-enroll-secret" value="${esc(s.enrollSecret||'')}"/>
   <label class="field">同步等待秒数（AI 调用工具时最多等多久）</label><input id="f-sync" type="number" value="${s.syncWaitSeconds||20}"/>
+  <label class="field">对外地址（接入包和面板显示用；留空 = 启动时自动探测公网 IP）</label>
+  <input id="f-public" value="${esc(s.publicUrl||'')}" placeholder="http://120.55.95.176:10100"/>
   <label class="field">IP 白名单（逗号分隔，留空=不限制）</label><input id="f-ip" value="${esc((s.ipAllow||[]).join(','))}" placeholder="1.2.3.4"/>
   <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveSettings()">保存</button></div>`);
 }
@@ -521,6 +525,7 @@ async function saveSettings(){
       enrollEnabled:$('#f-enroll').checked,
       enrollSecret:$('#f-enroll-secret').value.trim(),
       syncWaitSeconds:parseInt($('#f-sync').value||'20',10),
+      publicUrl:$('#f-public').value.trim(),
       ipAllow:$('#f-ip').value.split(',').map(x=>x.trim()).filter(Boolean)})});
     closeModal();toast('设置已保存');await loadAll();render();
   }catch(e){toast(e.message,true);}
