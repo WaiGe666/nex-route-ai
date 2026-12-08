@@ -278,7 +278,6 @@ function Invoke-Pack($manifest, [string]$only) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
 
     Write-Step "pack (version $ver)"
-    $sums = @()
     foreach ($prop in $manifest.platforms.PSObject.Properties) {
         $name = $prop.Name
         $cfg = $prop.Value
@@ -306,15 +305,26 @@ function Invoke-Pack($manifest, [string]$only) {
         }
         finally { $zip.Dispose() }
 
-        $zipHash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
         $zipSize = (Get-Item $zipPath).Length
-        $sums += "$zipHash  $zipName"
         Write-Ok ("{0,-34} {1,4} files  {2,9:N0} bytes" -f $zipName, $files.Count, $zipSize)
     }
+}
 
-    $sumFile = Join-Path $outDir "SHA256SUMS.txt"
-    $sums | Set-Content -LiteralPath $sumFile -Encoding ASCII
-    Write-Ok "checksums: $sumFile"
+function Ensure-Deps($cfg) {
+    # 确保包的 .deps 存在（dist 被删后自动重装）
+    $deps = Join-Path (Join-Path $DistRoot $cfg.package) ".deps"
+    if (Test-Path (Join-Path $deps "fastapi")) { return }
+    $py = (Get-Command python -ErrorAction SilentlyContinue)
+    if (-not $py) { throw "python not found in PATH; cannot install deps" }
+    New-Item -ItemType Directory -Force -Path $deps | Out-Null
+    Write-Warn "deps missing for $($cfg.package), installing ..."
+    foreach ($item in $cfg.extra) {
+        $req = Join-Path $SrcRoot $item.from
+        if (-not (Test-Path $req)) { continue }
+        & $py.Source -m pip install --disable-pip-version-check --no-cache-dir --target $deps `
+            -i https://pypi.tuna.tsinghua.edu.cn/simple -r $req
+        if ($LASTEXITCODE -ne 0) { throw "pip install failed for $($item.from)" }
+    }
 }
 
 function Invoke-Exe($manifest, [string]$only) {
@@ -338,9 +348,9 @@ function Invoke-Exe($manifest, [string]$only) {
 
             $spec = Join-Path $RepoRoot "build\relay-$name.spec"
             if (-not (Test-Path $spec)) { throw "missing spec: $spec" }
+            Ensure-Deps $cfg
             $deps = Join-Path $DistRoot $cfg.package
             $deps = Join-Path $deps ".deps"
-            if (-not (Test-Path $deps)) { throw "missing deps: $deps (run install first)" }
 
             Write-Step "exe: $($cfg.exe) (onedir)"
             $env:PYTHONPATH = "$pyi;$deps"
