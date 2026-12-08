@@ -1,10 +1,14 @@
 @echo off
+cd /d "%~dp0.."
 net session >nul 2>&1
 if not "%errorlevel%"=="0" (
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
-  exit /b
+  echo.
+  echo  [ERROR] Administrator privileges required.
+  echo  Right-click this file and choose "Run as administrator".
+  echo.
+  pause
+  exit /b 1
 )
-cd /d "%~dp0.."
 sc query RelayExecAgent >nul 2>&1
 if errorlevel 1 (
   echo [INFO] service RelayExecAgent is not installed
@@ -18,5 +22,5 @@ timeout /t 1 >nul
 sc query RelayExecAgent | find "STOPPED" >nul
 if errorlevel 1 goto waitstop
 echo.
-echo [OK] agent stopped.
+echo [OK] agent stopped (config kept).
 pause

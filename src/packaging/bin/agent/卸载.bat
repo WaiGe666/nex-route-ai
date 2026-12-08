@@ -1,14 +1,18 @@
 @echo off
+cd /d "%~dp0.."
 net session >nul 2>&1
 if not "%errorlevel%"=="0" (
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
-  exit /b
+  echo.
+  echo  [ERROR] Administrator privileges required.
+  echo  Right-click this file and choose "Run as administrator".
+  echo.
+  pause
+  exit /b 1
 )
-cd /d "%~dp0.."
 echo ============================================
 echo   RelayExec Agent uninstall
 echo   - stop and delete Windows service
-echo   - remove runtime data / logs / config / chrome profile
+echo   - remove config / logs / chrome profile
 echo   - keep exe, _internal, _app\packaging, WinSW
 echo ============================================
 echo.
@@ -21,11 +25,10 @@ echo [3/4] removing runtime data ...
 rd /s /q "_app\relay_agent" 2>nul
 rd /s /q "_app\logs" 2>nul
 rd /s /q "_app\chrome-profile" 2>nul
-del /q "_app\首次安装.txt" 2>nul
+del /q "_app\????.txt" 2>nul
 del /q "_app\WinSW.xml" 2>nul
 echo [4/4] done.
 echo.
-echo Package is back to fresh state:
-echo   RelayAgent.exe  _internal\   _app\packaging\   _app\WinSW.exe   先看我.md
+echo Back to fresh state. You can double-click RelayAgent.exe to install again.
 echo.
 pause

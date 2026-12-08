@@ -1,15 +1,19 @@
 @echo off
+cd /d "%~dp0.."
 net session >nul 2>&1
 if not "%errorlevel%"=="0" (
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
-  exit /b
-)
-cd /d "%~dp0.."
-sc query RelayExecServer >nul 2>&1
-if errorlevel 1 (
-  echo [FAIL] service RelayExecServer is not installed
+  echo.
+  echo  [ERROR] Administrator privileges required.
+  echo  Right-click this file and choose "Run as administrator".
+  echo.
   pause
   exit /b 1
+)
+sc query RelayExecServer >nul 2>&1
+if errorlevel 1 (
+  echo [INFO] service RelayExecServer is not installed
+  pause
+  exit /b 0
 )
 echo [1/2] stopping RelayExecServer ...
 sc stop RelayExecServer >nul
