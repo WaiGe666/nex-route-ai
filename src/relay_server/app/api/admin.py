@@ -1,3 +1,5 @@
+import asyncio
+import hashlib
 import time
 import uuid
 from pathlib import Path
@@ -7,6 +9,8 @@ from fastapi import APIRouter, HTTPException, Request
 from relay_server.config.loader import (
     DEFAULT_ADMIN_SHA256,
     LOG_DIR,
+    backup_now,
+    clear_backups,
     list_backups,
     restore_backup,
     save_clients,
@@ -100,6 +104,10 @@ async def overview(request: Request) -> dict:
         "tasksFailed": len([i for i in counted if i["status"] == "failed"]),
         "tasksToday": len([i for i in counted if i.get("createdAt", 0) >= today_start]),
         "tasksRunning": len([i for i in counted if i["status"] in ("running", "pending")]),
+        "version": "1.1.0",
+        "uptimeSeconds": int(time.time() - ctx.started_at),
+        "port": ctx.settings.config.port,
+        "publicUrl": ctx.settings.config.publicUrl,
     }
 
 
@@ -282,6 +290,51 @@ async def logs(request: Request, type: str = "relay", lines: int = 200) -> dict:
 async def backups(request: Request) -> dict:
     _auth(request)
     return {"items": list_backups()}
+
+
+@router.post("/api/backups")
+async def create_backup(request: Request) -> dict:
+    _auth(request)
+    return {"ok": True, "items": backup_now()}
+
+
+@router.delete("/api/backups")
+async def purge_backups(request: Request) -> dict:
+    _auth(request)
+    return {"ok": True, "deleted": clear_backups()}
+
+
+@router.put("/api/password")
+async def change_password(request: Request) -> dict:
+    _auth(request)
+    ctx = _ctx(request)
+    body = await request.json()
+    current = body.get("current") or ""
+    new_password = body.get("new") or ""
+    if hashlib.sha256(current.encode()).hexdigest() != ctx.settings.config.adminPasswordSha256:
+        raise HTTPException(status_code=400, detail="当前密码错误")
+    if len(new_password) < 6:
+        raise HTTPException(status_code=400, detail="新密码至少 6 位")
+    update_relay({"adminPasswordSha256": hashlib.sha256(new_password.encode()).hexdigest()})
+    ctx.settings.reload()
+    ctx.admin_auth.reset_lock()
+    return {"ok": True}
+
+
+@router.post("/api/servers/{server_id}/ping")
+async def ping_server(server_id: str, request: Request) -> dict:
+    _auth(request)
+    ctx = _ctx(request)
+    if not ctx.hub.online(server_id):
+        return {"online": False, "latencyMs": None}
+    started = time.time()
+    try:
+        rec = ctx.tasks.create("admin", server_id, "agent_status", 10)
+        await ctx.hub.send_task(rec, {})
+        await asyncio.wait_for(asyncio.shield(rec.future), timeout=5)
+        return {"online": True, "latencyMs": int((time.time() - started) * 1000)}
+    except Exception:  # noqa: BLE001
+        return {"online": True, "latencyMs": None}
 
 
 @router.post("/api/backups/{name}/restore")

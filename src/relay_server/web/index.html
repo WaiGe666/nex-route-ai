@@ -167,6 +167,11 @@ function fmtAgo(ts){
   if(s<86400) return Math.round(s/3600)+' 小时前';
   return fmtTime(ts);
 }
+function fmtUptime(s){
+  if(!s&&s!==0) return '-';
+  const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
+  return (d?d+' 天 ':'')+h+' 小时 '+m+' 分';
+}
 function srvName(id){const s=S.servers.find(x=>x.serverId===id);return s?esc(s.name||s.serverId):esc(id);}
 // 工具白名单为空 = 允许全部；这里把"允许全部"也算作高风险
 function riskyClients(){
@@ -284,6 +289,15 @@ function renderOverview(){
       <td class="mono">${esc(s.lastIp||'-')}</td><td class="mono">${esc(s.serverId)}</td>
       <td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span></td></tr>`).join('')}
       </tbody></table>`:`<div class="empty"><b>还没有 Agent 接入</b>目标机装好 Agent 并启动后，这里会自动出现。</div>`}
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3 class="sec">中继信息</h3>
+    <table><tbody>
+      <tr><th style="width:140px">版本</th><td>${esc(o.version||'-')}</td></tr>
+      <tr><th>运行时长</th><td>${fmtUptime(o.uptimeSeconds)}</td></tr>
+      <tr><th>监听端口</th><td class="mono">${esc(o.port||'-')}</td></tr>
+      <tr><th>对外地址</th><td class="mono">${esc(o.publicUrl||'(未配置，按访问地址推断)')}</td></tr>
+    </tbody></table>
   </div>`;
 }
 /* ---------- 接入包 / 体检 ---------- */
@@ -333,6 +347,7 @@ function renderServers(){
     <td><span class="badge ${s.online?'on':'off'}">${s.online?'在线':'离线'}</span>
       ${!s.online&&s.lastSeenAt?`<div class="hint">最后在线 ${fmtAgo(s.lastSeenAt)}</div>`:''}</td>
     <td><button class="btn sm" onclick='serverDlg("${esc(s.serverId)}")'>编辑</button>
+      <button class="btn sm" onclick='pingServer("${esc(s.serverId)}")'>测</button>
       <button class="btn sm danger" onclick='delServer("${esc(s.serverId)}")'>删除</button></td></tr>`).join('')}
   </tbody></table>${pager('srvPage',pg.page,pg.total)}`:`<div class="empty"><b>暂无服务器</b>目标机装好 Agent 并启动后会自动出现在这里。</div>`}`;
 }
@@ -357,6 +372,14 @@ async function saveServer(id){try{
 async function delServer(id){const s=S.servers.find(x=>x.serverId===id);const nm=s&&s.name?s.name:id;
   if(!confirm(`删除服务器「${nm}」？该操作不可恢复。`))return;
   try{await api('/servers/'+id,{method:'DELETE'});toast('已删除');await refreshCore();render();}catch(e){toast(e.message,true);}}
+async function pingServer(id){
+  try{
+    const d=await api('/servers/'+id+'/ping',{method:'POST'});
+    if(!d.online) toast('离线',true);
+    else if(d.latencyMs!=null) toast('在线，延迟 '+d.latencyMs+'ms');
+    else toast('在线');
+  }catch(e){toast(e.message,true);}
+}
 /* ---------- clients ---------- */
 function renderClients(){
   const kw=($('#cliSearch')&&$('#cliSearch').value||'').toLowerCase();
@@ -455,8 +478,10 @@ async function delClient(id){if(!confirm('删除 ClientId「'+id+'」？'))retur
 const TASK_STATE={running:['运行中','run'],pending:['排队中','run'],success:['成功','on'],failed:['失败','fail'],killed:['已终止','off']};
 function renderTasks(){
   const st=($('#taskState')&&$('#taskState').value)||'';
+  const sid=($('#taskSrv')&&$('#taskSrv').value)||'';
   const list=(S.tasks||[]).filter(t=>{
     if(!S.showChunks && t.action==='file_upload_chunk') return false;
+    if(sid && t.serverId!==sid) return false;
     return !st||t.status===st;
   });
   const pg=paged(list,S.taskPage);
@@ -464,6 +489,10 @@ function renderTasks(){
   <div class="toolbar"><select id="taskState" onchange="S.taskPage=1;renderTasks()">
       <option value="">全部状态</option><option value="running">运行中</option><option value="pending">排队中</option>
       <option value="success">成功</option><option value="failed">失败</option><option value="killed">已终止</option></select>
+    <select id="taskSrv" onchange="S.taskPage=1;renderTasks()">
+      <option value="">全部服务器</option>
+      ${S.servers.map(s=>`<option value="${esc(s.serverId)}" ${sid===s.serverId?'selected':''}>${esc(s.name||s.serverId)}</option>`).join('')}
+    </select>
     <label class="hint"><input type="checkbox" ${S.showChunks?'checked':''} onchange="S.showChunks=this.checked;renderTasks()"/> 显示上传分片</label>
     <span class="hint">AI 每次调用工具都会生成一条记录</span><div class="grow"></div>
     <button class="btn sm" onclick="refreshCore().then(renderTasks)">刷新</button></div>
@@ -526,6 +555,8 @@ function bkTime(n){
 function renderBackups(){
   $('#content').innerHTML=`<div class="toolbar">
     <span class="hint">每次修改服务器或 ClientId 前，自动备份 <span class="mono">servers.yaml</span> / <span class="mono">clients.yaml</span> / <span class="mono">relay.yaml</span>，保留最近 20 份；改坏了可回滚</span><div class="grow"></div>
+    <button class="btn sm pri" onclick="backupNow()">立即备份</button>
+    <button class="btn sm danger" onclick="clearBackups()">清空备份</button>
     <button class="btn sm" onclick="renderBackups()">刷新</button></div><div id="bkBody">加载中…</div>`;
   api('/backups').then(d=>{
     const items=d.items||[];
@@ -537,6 +568,13 @@ function renderBackups(){
 }
 async function restoreBk(n){if(!confirm('用这份备份回滚？当前配置会被覆盖。\n'+bkTime(n)+' · '+n))return;
   try{await api('/backups/'+n+'/restore',{method:'POST'});toast('已回滚');await loadAll();render();}catch(e){toast(e.message,true);}}
+async function backupNow(){
+  try{await api('/backups',{method:'POST'});toast('已备份');renderBackups();}catch(e){toast(e.message,true);}
+}
+async function clearBackups(){
+  if(!confirm('清空所有备份？不可恢复。'))return;
+  try{const d=await api('/backups',{method:'DELETE'});toast('已清空 '+(d.deleted||0)+' 份');renderBackups();}catch(e){toast(e.message,true);}
+}
 /* ---------- settings ---------- */
 function settingsDlg(){
   const s=S.settings;
@@ -547,7 +585,25 @@ function settingsDlg(){
   <label class="field">对外地址（接入包和面板显示用；留空 = 启动时自动探测公网 IP）</label>
   <input id="f-public" value="${esc(s.publicUrl||'')}" placeholder="http://120.55.95.176:10100"/>
   <label class="field">IP 白名单（逗号分隔，留空=不限制）</label><input id="f-ip" value="${esc((s.ipAllow||[]).join(','))}" placeholder="1.2.3.4"/>
-  <div class="actions"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveSettings()">保存</button></div>`);
+  <div class="actions" style="justify-content:space-between">
+    <button class="btn" onclick="passwordDlg()">修改管理员密码</button>
+    <span><button class="btn" onclick="closeModal()">取消</button>
+    <button class="btn pri" onclick="saveSettings()">保存</button></span></div>`);
+}
+function passwordDlg(){
+  modal(`<h3>修改管理员密码</h3><div class="dlg-sub">至少 6 位；修改后会清空登录失败锁定</div>
+  <label class="field">当前密码</label><input id="f-cur" type="password"/>
+  <label class="field">新密码</label><input id="f-new" type="password"/>
+  <label class="field">确认新密码</label><input id="f-new2" type="password"/>
+  <div class="actions"><button class="btn" onclick="settingsDlg()">返回</button>
+    <button class="btn pri" onclick="savePassword()">保存</button></div>`);
+}
+async function savePassword(){
+  if($('#f-new').value!==$('#f-new2').value){toast('两次输入的新密码不一致',true);return;}
+  try{
+    await api('/password',{method:'PUT',body:JSON.stringify({current:$('#f-cur').value,new:$('#f-new').value})});
+    closeModal();toast('密码已修改，下次用新密码登录');
+  }catch(e){toast(e.message,true);}
 }
 async function saveSettings(){
   try{

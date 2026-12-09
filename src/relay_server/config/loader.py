@@ -130,6 +130,27 @@ def list_backups() -> list[str]:
     return sorted((p.name for p in BACKUP_DIR.glob("*.*")), reverse=True)
 
 
+def backup_now() -> list[str]:
+    """手动触发一次配置备份。"""
+    made: list[str] = []
+    for name in ("relay.yaml", "servers.yaml", "clients.yaml"):
+        _backup(name)
+        made.append(name)
+    return made
+
+
+def clear_backups() -> int:
+    """清空备份目录，返回删除的文件数。"""
+    count = 0
+    for item in BACKUP_DIR.glob("*.*"):
+        try:
+            item.unlink()
+            count += 1
+        except OSError:
+            pass
+    return count
+
+
 def restore_backup(name: str) -> None:
     src = BACKUP_DIR / name
     if not src.exists():

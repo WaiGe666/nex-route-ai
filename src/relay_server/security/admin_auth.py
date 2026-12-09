@@ -35,3 +35,7 @@ class AdminAuth:
 
     def logout(self, token: str) -> None:
         self.sessions.pop(token, None)
+
+    def reset_lock(self) -> None:
+        """清空登录失败计数（改密码后调用）。"""
+        self.fails.clear()

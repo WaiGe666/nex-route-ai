@@ -1,3 +1,4 @@
+import time
 from dataclasses import dataclass
 
 from relay_server.app.core.tasks import TaskManager
@@ -27,6 +28,7 @@ class AppContext:
     hub: AgentHub
     admin_auth: AdminAuth
     transfers: dict[str, tuple[str, str]]
+    started_at: float = 0.0
 
     @classmethod
     def build(cls) -> "AppContext":
@@ -42,5 +44,5 @@ class AppContext:
         tasks = TaskManager()
         hub = AgentHub(tasks, audit)
         return cls(
-            settings, audit, auth, limiter, replay, blacklist, paths, tasks, hub, AdminAuth(settings), {}
+            settings, audit, auth, limiter, replay, blacklist, paths, tasks, hub, AdminAuth(settings), {}, time.time()
         )
