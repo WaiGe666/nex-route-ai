@@ -250,7 +250,7 @@ function renderOverview(){
 function renderRecords(){
   const kw=($('#recQ')&&$('#recQ').value||'');
   api('/admin/api/records?limit=500&q='+encodeURIComponent(kw)).then(d=>{
-    S.records=d.items||[];
+    S.records=(d.items||[]).filter(r=>r.action!=='file_upload_chunk');
     const size=20,total=Math.max(1,Math.ceil(S.records.length/size));
     const page=Math.min(S.recPage,total);
     const items=S.records.slice((page-1)*size,page*size);
