@@ -139,7 +139,7 @@ pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:
 const $=s=>document.querySelector(s);
 const tok=()=>sessionStorage.getItem('relay-admin-token')||'';
 const H=()=>({'Content-Type':'application/json','X-Admin-Token':tok()});
-const S={page:'overview',servers:[],clients:[],tools:[],tasks:[],settings:{},overview:{},logsType:'relay',srvPage:1,cliPage:1,taskPage:1};
+const S={page:'overview',servers:[],clients:[],tools:[],tasks:[],settings:{},overview:{},logsType:'relay',srvPage:1,cliPage:1,taskPage:1,showChunks:false};
 const PAGES={
   overview:['概览','运行状态与接入概况'],
   servers:['服务器','已接入的目标机：名称、IP、在线状态'],
@@ -455,12 +455,16 @@ async function delClient(id){if(!confirm('删除 ClientId「'+id+'」？'))retur
 const TASK_STATE={running:['运行中','run'],pending:['排队中','run'],success:['成功','on'],failed:['失败','fail'],killed:['已终止','off']};
 function renderTasks(){
   const st=($('#taskState')&&$('#taskState').value)||'';
-  const list=(S.tasks||[]).filter(t=>!st||t.status===st);
+  const list=(S.tasks||[]).filter(t=>{
+    if(!S.showChunks && t.action==='file_upload_chunk') return false;
+    return !st||t.status===st;
+  });
   const pg=paged(list,S.taskPage);
   $('#content').innerHTML=`
   <div class="toolbar"><select id="taskState" onchange="S.taskPage=1;renderTasks()">
       <option value="">全部状态</option><option value="running">运行中</option><option value="pending">排队中</option>
       <option value="success">成功</option><option value="failed">失败</option><option value="killed">已终止</option></select>
+    <label class="hint"><input type="checkbox" ${S.showChunks?'checked':''} onchange="S.showChunks=this.checked;renderTasks()"/> 显示上传分片</label>
     <span class="hint">AI 每次调用工具都会生成一条记录</span><div class="grow"></div>
     <button class="btn sm" onclick="refreshCore().then(renderTasks)">刷新</button></div>
   ${list.length?`<table><thead><tr><th>任务</th><th>服务器</th><th>动作</th><th>状态</th><th>耗时</th><th>时间</th><th>操作</th></tr></thead><tbody>

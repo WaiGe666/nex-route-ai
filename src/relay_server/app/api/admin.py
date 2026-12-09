@@ -91,13 +91,15 @@ async def overview(request: Request) -> dict:
     ctx = _ctx(request)
     items = ctx.tasks.list()
     today_start = time.mktime(time.strptime(time.strftime("%Y-%m-%d"), "%Y-%m-%d"))
+    # 分片上传每片一条记录，统计时不重复计数
+    counted = [i for i in items if i["action"] != "file_upload_chunk"]
     return {
         "agentsOnline": sum(1 for sid in ctx.hub.conns if ctx.hub.online(sid)),
         "agentsTotal": len(ctx.settings.servers),
-        "tasksTotal": len(items),
-        "tasksFailed": len([i for i in items if i["status"] == "failed"]),
-        "tasksToday": len([i for i in items if i.get("createdAt", 0) >= today_start]),
-        "tasksRunning": len([i for i in items if i["status"] in ("running", "pending")]),
+        "tasksTotal": len(counted),
+        "tasksFailed": len([i for i in counted if i["status"] == "failed"]),
+        "tasksToday": len([i for i in counted if i.get("createdAt", 0) >= today_start]),
+        "tasksRunning": len([i for i in counted if i["status"] in ("running", "pending")]),
     }
 
 

@@ -163,8 +163,8 @@ def _install() -> None:
         )
         return
 
-    # 已安装且没有新接入包：直接启动服务 + 打开面板，不再要求填账号密码
-    if has_cfg and not pkg.get("relayUrl"):
+    # 已安装：直接启动服务 + 打开面板（不再读 relay-access.json，避免每次双击都弹窗）
+    if has_cfg:
         try:
             if service.service_exists(SERVICE_NAME):
                 if not service.service_running(SERVICE_NAME):
