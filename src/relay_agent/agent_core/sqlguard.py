@@ -23,6 +23,13 @@ _KEYWORDS = (
     "execute",
 )
 
+# EXEC sp_executesql N'...' / EXEC('...')：提取里面的 SQL 再分类，防止用 EXEC 绕过类型权限
+_DYNAMIC_RE = re.compile(
+    r"(?:sp_executesql|exec(?:ute)?\s*\()\s*N?'((?:[^']|'')*)'", re.IGNORECASE
+)
+# EXEC @sql：变量拼的 SQL 无法静态解析，直接拒绝
+_VAR_EXEC_RE = re.compile(r"\bexec(?:ute)?\s+@", re.IGNORECASE)
+
 
 def strip_sql(sql: str) -> str:
     text = re.sub(r"/\*.*?\*/", " ", sql, flags=re.S)
@@ -45,6 +52,12 @@ def classify(sql: str) -> str:
     if word == "with":
         return "select"
     if word in ("exec", "execute"):
+        dynamic = _DYNAMIC_RE.search(text)
+        if dynamic:
+            # 动态 SQL：解析内层语句，按内层类型判定权限
+            return classify(dynamic.group(1).replace("''", "'"))
+        if _VAR_EXEC_RE.search(text):
+            raise RelayError(ErrorCode.E_BAD_REQUEST, "dynamic sql with variable is not allowed")
         return "exec"
     if word in _KEYWORDS:
         return word
