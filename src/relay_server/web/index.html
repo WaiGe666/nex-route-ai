@@ -518,10 +518,14 @@ function filterLog(){
 function exportLogs(){const blob=new Blob([$('#logBody').textContent],{type:'text/plain'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=$('#logType').value+'.log';a.click();toast('已导出');}
 /* ---------- backups ---------- */
-function bkTime(n){const m=n.match(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/);if(!m)return '-';return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;}
+function bkTime(n){
+  const m=n.match(/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);
+  if(!m)return '-';
+  return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}`;
+}
 function renderBackups(){
   $('#content').innerHTML=`<div class="toolbar">
-    <span class="hint">每次修改服务器或 ClientId 前会自动备份，保留最近 20 份；改坏了可回滚</span><div class="grow"></div>
+    <span class="hint">每次修改服务器或 ClientId 前，自动备份 <span class="mono">servers.yaml</span> / <span class="mono">clients.yaml</span> / <span class="mono">relay.yaml</span>，保留最近 20 份；改坏了可回滚</span><div class="grow"></div>
     <button class="btn sm" onclick="renderBackups()">刷新</button></div><div id="bkBody">加载中…</div>`;
   api('/backups').then(d=>{
     const items=d.items||[];
