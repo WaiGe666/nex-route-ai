@@ -111,7 +111,7 @@ class Permissions(BaseModel):
 
 class DatabaseConfig(BaseModel):
     connectionString: str = (
-        "Server=localhost;Database=TIS_HF_CAIJI;User Id=sa;Password=;TrustServerCertificate=True"
+        "Server=localhost,1433;Database=TIS_HF_CAIJI;User Id=sa;Password=;TrustServerCertificate=True"
     )
     commandTimeout: int = 30
     maxRows: int = 200

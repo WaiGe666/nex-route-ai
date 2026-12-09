@@ -1,7 +1,9 @@
 import asyncio
+import json
 import time
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from shared.protocol.errors import ErrorCode, RelayError
 
@@ -43,9 +45,54 @@ class TaskRecord:
 
 
 class TaskManager:
-    def __init__(self, history_limit: int = 2000) -> None:
+    def __init__(self, history_limit: int = 2000, path: Path | None = None) -> None:
         self.tasks: dict[str, TaskRecord] = {}
         self.history_limit = history_limit
+        self.path = path
+        self._load()
+
+    def _load(self) -> None:
+        if not self.path or not self.path.exists():
+            return
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return
+        if not isinstance(data, list):
+            return
+        for item in data[-self.history_limit :]:
+            try:
+                rec = TaskRecord(
+                    task_id=item["taskId"],
+                    client_id=item.get("clientId", ""),
+                    server_id=item.get("serverId", ""),
+                    action=item.get("action", ""),
+                    timeout=0,
+                )
+                rec.status = item.get("status", "success")
+                rec.stdout = item.get("stdout", "")
+                rec.stderr = item.get("stderr", "")
+                rec.exit_code = item.get("exitCode")
+                rec.error = item.get("error", "")
+                rec.python_used = item.get("pythonUsed", "")
+                rec.created_at = item.get("createdAt", time.time())
+                rec.updated_at = item.get("updatedAt", time.time())
+                self.tasks[rec.task_id] = rec
+            except (KeyError, TypeError):
+                continue
+
+    def _save(self) -> None:
+        if not self.path:
+            return
+        try:
+            items = [r.snapshot() for r in self.tasks.values()]
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(
+                json.dumps(items[-self.history_limit :], ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except OSError:
+            pass
 
     def create(self, client_id: str, server_id: str, action: str, timeout: int) -> TaskRecord:
         task_id = uuid.uuid4().hex
@@ -53,6 +100,7 @@ class TaskManager:
         rec.future = asyncio.get_running_loop().create_future()
         self.tasks[task_id] = rec
         self._trim()
+        self._save()
         return rec
 
     def get(self, task_id: str) -> TaskRecord:
@@ -79,15 +127,20 @@ class TaskManager:
         rec.updated_at = time.time()
         if rec.future and not rec.future.done():
             rec.future.set_result(rec.snapshot())
+        self._save()
 
     def fail_server(self, server_id: str, code: ErrorCode) -> None:
+        changed = False
         for rec in self.tasks.values():
             if rec.server_id == server_id and rec.status in ("pending", "running"):
                 rec.status = "failed"
                 rec.error = code.value
                 rec.updated_at = time.time()
+                changed = True
                 if rec.future and not rec.future.done():
                     rec.future.set_result(rec.snapshot())
+        if changed:
+            self._save()
 
     def kill(self, task_id: str) -> dict:
         rec = self.get(task_id)
@@ -96,6 +149,7 @@ class TaskManager:
             rec.updated_at = time.time()
             if rec.future and not rec.future.done():
                 rec.future.set_result(rec.snapshot())
+            self._save()
         return rec.snapshot()
 
     def output(self, task_id: str, offset: int = 0) -> dict:
