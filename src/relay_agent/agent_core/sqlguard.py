@@ -29,6 +29,11 @@ _DYNAMIC_RE = re.compile(
 )
 # EXEC @sql：变量拼的 SQL 无法静态解析，直接拒绝
 _VAR_EXEC_RE = re.compile(r"\bexec(?:ute)?\s+@", re.IGNORECASE)
+# 系统扩展存储过程：能执行系统命令/改服务器配置，一律拒绝
+_DANGEROUS_EXEC = re.compile(
+    r"\bxp_\w+|\bsp_oacreate\b|\bsp_oamethod\b|\bsp_configure\b|\breconfigure\b",
+    re.IGNORECASE,
+)
 
 
 def strip_sql(sql: str) -> str:
@@ -58,6 +63,8 @@ def classify(sql: str) -> str:
             return classify(dynamic.group(1).replace("''", "'"))
         if _VAR_EXEC_RE.search(text):
             raise RelayError(ErrorCode.E_BAD_REQUEST, "dynamic sql with variable is not allowed")
+        if _DANGEROUS_EXEC.search(text):
+            raise RelayError(ErrorCode.E_BAD_REQUEST, "system stored procedure is not allowed")
         return "exec"
     if word in _KEYWORDS:
         return word
