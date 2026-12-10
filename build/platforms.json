@@ -1,4 +1,4 @@
-﻿{
+{
     "meta":  {
                  "name":  "RelayExec",
                  "versionFile":  "src/version.txt",
@@ -58,29 +58,6 @@
                                               ],
                                     "bats":  "packaging/bin/agent",
                                     "readme":  "packaging/readme/agent.md"
-                                },
-                      "console":  {
-                                      "display":  "本机",
-                                      "package":  "RelayExec-Console",
-                                      "service":  "",
-                                      "port":  0,
-                                      "entry":  "",
-                                      "exe":  "",
-                                      "include":  [
-                                                      {
-                                                          "from":  "console/tools",
-                                                          "to":  "tools"
-                                                      },
-                                                      "packaging/gui/common.ps1",
-                                                      "packaging/gui/run-installer.ps1",
-                                                      "packaging/gui/console-setup.ps1",
-                                                      "packaging/install-console.ps1"
-                                                  ],
-                                      "extra":  [
-
-                                                ],
-                                      "bats":  "packaging/bat/console",
-                                      "readme":  "packaging/readme/console.md"
-                                  }
+                                }
                   }
 }

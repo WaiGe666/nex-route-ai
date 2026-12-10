@@ -206,7 +206,7 @@ function Invoke-Build($manifest, [string]$only) {
             }
         }
 
-        # 启动/重启等入口脚本放到包内 bin\（仅 Console 还用 bat）
+        # 启动/重启等入口脚本放到包内 bin\
         if ($cfg.bats) {
             $binDir = Join-Path $pkgDir "bin"
             New-Item -ItemType Directory -Force -Path $binDir | Out-Null
