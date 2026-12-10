@@ -212,7 +212,7 @@ def create_app(rt: Runtime) -> FastAPI:
             "serverId": rt.config.serverId,
             "relayUrl": rt.config.relayUrl,
             "localApiPort": rt.config.localApiPort,
-            "records": rt.history.count(),
+            "records": rt.history.count(("file_upload_chunk",)),
             "databaseConfigured": bool(rt.config.database.connectionString),
             "adminUser": rt.config.adminUser,
         }

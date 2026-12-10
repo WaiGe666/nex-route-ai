@@ -257,8 +257,9 @@ function renderOverview(){
     <h3 class="sec">最近执行</h3>
     <div id="recent">加载中…</div>
   </div>`;
-  api('/admin/api/records?limit=8').then(d=>{
-    const items=d.items||[];
+  api('/admin/api/records?limit=30').then(d=>{
+    // 上传分片是一次上传拆出来的噪声记录，概览里不显示
+    const items=(d.items||[]).filter(r=>r.action!=='file_upload_chunk').slice(0,8);
     $('#recent').innerHTML=items.length?`<table><thead><tr><th>时间</th><th>ClientId</th><th>工具</th><th>摘要</th><th>状态</th><th>耗时</th></tr></thead><tbody>
       ${items.map(r=>`<tr><td class="hint">${fmtTime(r.ts)}</td><td class="mono">${esc(r.clientId||'-')}</td>
       <td>${esc(r.action)}</td><td class="hint">${esc((r.summary||'').slice(0,60))}</td>

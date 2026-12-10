@@ -66,6 +66,8 @@ class HistoryStore:
             items = [i for i in items if kw in json.dumps(i, ensure_ascii=False).lower()]
         return items[: max(1, min(int(limit), 2000))]
 
-    def count(self) -> int:
+    def count(self, exclude_actions: tuple[str, ...] = ()) -> int:
         with self._lock:
-            return len(self._items)
+            if not exclude_actions:
+                return len(self._items)
+            return sum(1 for i in self._items if i.get("action") not in exclude_actions)
