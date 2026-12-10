@@ -39,10 +39,16 @@ class AgentClient:
     async def run_forever(self) -> None:
         backoff = 1
         while True:
+            if self.rt.paused:
+                self.rt.connected = False
+                await self.rt.wait_resume()
+                backoff = 1
+                continue
             try:
                 async with websockets.connect(
                     self.rt.config.relayUrl, ping_interval=None, max_size=16 * 1024 * 1024
                 ) as ws:
+                    self.rt.ws = ws
                     await self._handshake(ws)
                     self.rt.connected = True
                     backoff = 1
@@ -53,10 +59,12 @@ class AgentClient:
                     finally:
                         hb.cancel()
                         self.rt.connected = False
+                        self.rt.ws = None
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
                 self.rt.connected = False
+                self.rt.ws = None
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 30)
 

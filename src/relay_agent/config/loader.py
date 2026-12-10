@@ -1,3 +1,4 @@
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -89,9 +90,34 @@ class Runtime:
         self.mtime = CONFIG_PATH.stat().st_mtime
         self.tasks: dict[str, object] = {}
         self.connected = False
+        # App 窗口关闭后暂停与中继的连接（服务进程仍在，只是断开 WebSocket）
+        self.paused = False
+        self.ws = None
+        self._resume_event = asyncio.Event()
+        self._resume_event.set()
         from relay_agent.agent_core.history import HistoryStore
 
         self.history = HistoryStore(self.config.historyLimit)
+
+    def pause(self) -> None:
+        self.paused = True
+        self.connected = False
+        self._resume_event.clear()
+
+    def resume(self) -> None:
+        self.paused = False
+        self._resume_event.set()
+
+    async def wait_resume(self) -> None:
+        await self._resume_event.wait()
+
+    async def close_ws(self) -> None:
+        ws, self.ws = self.ws, None
+        if ws is not None:
+            try:
+                await ws.close()
+            except Exception:  # noqa: BLE001
+                pass
 
     def reload_if_changed(self) -> bool:
         mtime = CONFIG_PATH.stat().st_mtime

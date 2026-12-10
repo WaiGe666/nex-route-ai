@@ -58,6 +58,7 @@ tbody tr:hover td{background:#f8fbff}
 .banner{padding:10px 22px;font-size:13px;border-bottom:1px solid var(--line)}
 .banner.mode-ok{background:#f0f9eb;color:#529b2e}
 .banner.mode-warn{background:#fef0f0;color:#c45656}
+.banner.mode-paused{background:#f4f4f5;color:#606266}
 .pill.high{border-color:#f56c6c}
 .pill.high .dot{background:var(--err)}
 .pill.high.off{border-color:#dcdfe6}
@@ -133,6 +134,15 @@ pre{background:#1e1e1e;color:#d4d4d4;border-radius:10px;padding:14px;max-height:
 <script>
 const $=s=>document.querySelector(s);
 const S={page:'overview',token:localStorage.getItem('agent-admin-token')||'',records:[],ov:{},perms:{},db:{},recPage:1};
+// App 窗口（msedge --app）里打开时，关闭窗口即断开与中继的连接，先确认一次
+const APP_MODE=new URLSearchParams(location.search).get('app')==='1';
+if(APP_MODE){
+  window.addEventListener('beforeunload',e=>{
+    e.preventDefault();
+    e.returnValue='关闭窗口后将断开与中继的连接，确定关闭？';
+    return e.returnValue;
+  });
+}
 const PAGES={
   overview:['概览','连接状态与本机概况'],
   records:['执行记录','AI 每次调用工具的记录'],
@@ -187,7 +197,9 @@ async function refresh(){
     S.ov=ov;S.db=db;
     // 权限页有未保存的修改时，不要用后端值覆盖，否则会"点了又变回去"
     if(S.page!=='perms'||!S.dirty) S.perms=pm;
-    const chip=$('#connChip');chip.textContent='连接：'+(ov.connected?'已连中继':'未连接');chip.className='chip '+(ov.connected?'ok':'off');
+    const chip=$('#connChip');
+    if(ov.paused){chip.textContent='连接：已暂停';chip.className='chip';}
+    else{chip.textContent='连接：'+(ov.connected?'已连中继':'未连接');chip.className='chip '+(ov.connected?'ok':'off');}
     renderBanner();
   }catch(e){}
 }
@@ -204,8 +216,13 @@ function riskList(){
 }
 function renderBanner(){
   const el=$('#modeBanner'); if(!el) return;
-  const risk=riskList();
   el.classList.remove('hidden');
+  if(S.ov.paused){
+    el.className='banner mode-paused';
+    el.textContent='已暂停：窗口关闭时断开了与中继的连接（服务仍在运行）。点「概览 → 恢复连接」可重新连上。';
+    return;
+  }
+  const risk=riskList();
   if(!risk.length){
     el.className='banner mode-ok';
     el.textContent='受控模式：自由命令和删除操作已关闭，只允许结构化工具（db_query / 文件 / 服务 / 浏览器）';
@@ -218,6 +235,9 @@ async function setControlled(){
   if(!confirm('把命令执行、文件删除、数据库删除/结构变更全部关闭？')) return;
   try{await api('/admin/api/permissions/controlled',{method:'POST'});S.dirty=false;toast('已切换为受控模式');await refresh();render();}catch(e){toast(e.message,true);}
 }
+async function resumeAgent(){
+  try{await api('/admin/api/agent/resume',{method:'POST'});toast('已恢复与中继的连接');await refresh();render();}catch(e){toast(e.message,true);}
+}
 function render(){
   const [t,s]=PAGES[S.page];$('#pageTitle').textContent=t;$('#pageSub').textContent=s;
   ({overview:renderOverview,records:renderRecords,perms:renderPerms,settings:renderSettings}[S.page]||renderOverview)();
@@ -227,7 +247,7 @@ function renderOverview(){
   const o=S.ov;
   $('#content').innerHTML=`
   <div class="cards">
-    <div class="card"><div class="cap">中继连接</div><div class="val" style="color:${o.connected?'var(--ok)':'var(--err)'}">${o.connected?'已连接':'未连接'}</div><div class="desc">${esc(o.relayUrl||'')}</div></div>
+    <div class="card"><div class="cap">中继连接</div><div class="val" style="color:${o.paused?'var(--muted)':(o.connected?'var(--ok)':'var(--err)')}">${o.paused?'已暂停':(o.connected?'已连接':'未连接')}</div><div class="desc">${esc(o.relayUrl||'')}</div>${o.paused?'<button class="btn sm" style="margin-top:8px" onclick="resumeAgent()">恢复连接</button>':''}</div>
     <div class="card"><div class="cap">serverId</div><div class="val mono" style="font-size:15px">${esc(o.serverId||'-')}</div><div class="desc">中继分配的机器标识</div></div>
     <div class="card"><div class="cap">执行记录</div><div class="val">${o.records??0}</div><div class="desc">本地保留最近 2000 条</div></div>
     <div class="card"><div class="cap">数据库</div><div class="val" style="font-size:16px">${o.databaseConfigured?'已配置':'未配置'}</div><div class="desc">在「设置」里填连接串</div></div>

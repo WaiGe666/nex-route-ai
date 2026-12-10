@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import re
 import secrets
@@ -47,6 +48,22 @@ def create_app(rt: Runtime) -> FastAPI:
         _TOKENS[token] = time.time() + _TOKEN_TTL
         return token
 
+    async def _pause_agent() -> None:
+        """断开与中继的 WebSocket 并停止重连（本地 API 保持可用）。"""
+        rt.pause()
+        try:
+            await asyncio.wait_for(rt.close_ws(), timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _agent_state() -> dict:
+        return {
+            "paused": rt.paused,
+            "connected": rt.connected,
+            "serverId": rt.config.serverId,
+            "relayUrl": rt.config.relayUrl,
+        }
+
     # ---------- 已有的本地 JSON API（给 GUI / 诊断用） ----------
     @app.get("/status")
     async def status(x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
@@ -64,6 +81,24 @@ def create_app(rt: Runtime) -> FastAPI:
     async def get_config(x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
         check(x_local_token)
         return rt.config.model_dump()
+
+    # App 窗口宿主（RelayAgent.exe 窗口进程）用 localToken 控制连接暂停/恢复
+    @app.get("/agent/state")
+    async def agent_state(x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
+        check(x_local_token)
+        return _agent_state()
+
+    @app.post("/agent/pause")
+    async def agent_pause(x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
+        check(x_local_token)
+        await _pause_agent()
+        return {"ok": True, **_agent_state()}
+
+    @app.post("/agent/resume")
+    async def agent_resume(x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
+        check(x_local_token)
+        rt.resume()
+        return {"ok": True, **_agent_state()}
 
     @app.put("/config")
     async def put_config(body: dict, x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
@@ -173,6 +208,7 @@ def create_app(rt: Runtime) -> FastAPI:
         check_admin(x_agent_token)
         return {
             "connected": rt.connected,
+            "paused": rt.paused,
             "serverId": rt.config.serverId,
             "relayUrl": rt.config.relayUrl,
             "localApiPort": rt.config.localApiPort,
@@ -180,6 +216,23 @@ def create_app(rt: Runtime) -> FastAPI:
             "databaseConfigured": bool(rt.config.database.connectionString),
             "adminUser": rt.config.adminUser,
         }
+
+    @app.get("/admin/api/agent/state")
+    async def admin_agent_state(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
+        check_admin(x_agent_token)
+        return _agent_state()
+
+    @app.post("/admin/api/agent/pause")
+    async def admin_agent_pause(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
+        check_admin(x_agent_token)
+        await _pause_agent()
+        return {"ok": True, **_agent_state()}
+
+    @app.post("/admin/api/agent/resume")
+    async def admin_agent_resume(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
+        check_admin(x_agent_token)
+        rt.resume()
+        return {"ok": True, **_agent_state()}
 
     @app.get("/admin/api/records")
     async def admin_records(

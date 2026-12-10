@@ -14,6 +14,7 @@ DEPS = Path(SPECPATH).parent / "dist" / "RelayExec-Agent" / ".deps"
 hiddenimports = collect_submodules("uvicorn") + collect_submodules("playwright") + [
     "shared.paths",
     "relay_agent.agent_core.main",
+    "relay_agent.gui.app_window",
     "typing_extensions",
     "yaml",
     "websockets",
@@ -49,7 +50,7 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
-    console=True,
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

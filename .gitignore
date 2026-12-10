@@ -8,6 +8,8 @@ build/tmp/
 
 # 临时/调试
 .tmp/
+.tmp2/
+.idea/
 *.log
 
 # Python
@@ -23,6 +25,7 @@ data/
 logs/
 tmp/
 chrome-profile/
+_app/
 
 # 压缩包
 *.zip
