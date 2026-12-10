@@ -31,7 +31,7 @@ $DistRoot = Join-Path $RepoRoot "dist"
 $PackageRoot = Join-Path $RepoRoot "packages"
 $TmpRoot = Join-Path $RepoRoot "build\tmp"
 
-$SkipDirs = @("__pycache__", "data", "logs", "tmp", ".deps", "chrome-profile")
+$SkipDirs = @("__pycache__", "data", "logs", "tmp", ".deps", "chrome-profile", "_app")
 
 function Write-Step([string]$text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
 function Write-Ok([string]$text) { Write-Host "   OK   $text" -ForegroundColor Green }
@@ -257,7 +257,7 @@ function Invoke-Clean {
 }
 
 function Get-PackageFiles([string]$PackageDir) {
-    $excludeDirs = @(".deps", "__pycache__", "logs", "tmp", "data", "chrome-profile")
+    $excludeDirs = @(".deps", "__pycache__", "logs", "tmp", "data", "chrome-profile", "_app")
     $excludeFiles = @("agent_config.json")
     $items = @(Get-ChildItem -LiteralPath $PackageDir -Recurse -File)
     return @($items | Where-Object {
