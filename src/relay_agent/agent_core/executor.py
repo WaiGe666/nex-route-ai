@@ -70,7 +70,13 @@ async def _kill_tree(pid: int) -> None:
 
 
 async def run_shell(command: str, cwd: str | None, timeout: int) -> dict:
-    wrapped = "$ProgressPreference='SilentlyContinue'; " + command
+    # 强制 PowerShell 用 UTF-8 输出，否则中文会按 GBK 输出、被当成 UTF-8 解码而乱码
+    wrapped = (
+        "$ProgressPreference='SilentlyContinue'; "
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
+        "$OutputEncoding=[System.Text.Encoding]::UTF8; "
+        + command
+    )
     encoded = base64.b64encode(wrapped.encode("utf-16-le")).decode("ascii")
     args = ["powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
     started = time.time()
@@ -105,6 +111,10 @@ async def run_python(script: str, cwd: str | None, python_path: str, timeout: in
     script_file.write_text(script, encoding="utf-8")
     exe = _resolve_python(python_path)
     started = time.time()
+    env = os.environ.copy()
+    # 子进程统一 UTF-8 输出，避免中文变 ???? / 乱码
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
     proc = await asyncio.create_subprocess_exec(
         exe,
         "-u",
@@ -113,6 +123,7 @@ async def run_python(script: str, cwd: str | None, python_path: str, timeout: in
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
         creationflags=0x08000000,
+        env=env,
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
