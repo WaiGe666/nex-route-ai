@@ -171,6 +171,14 @@ async def ws_agent(websocket: WebSocket) -> None:
         while True:
             raw = await websocket.receive_json()
             await ctx.hub.handle(conn, AgentMessage(**raw))
+            # 授权可能已被撤销（服务器被禁用 / 删除 / 换了密钥）：
+            # WebSocket 只在握手时鉴权一次，这里每次收到消息（含心跳）再校验，
+            # 撤销后最多一个心跳周期（10 秒）主动断开，面板随之下线。
+            srv_now = ctx.settings.servers.get(conn.server_id)
+            if not srv_now or not srv_now.enable or srv_now.agentSecret != auth.agentSecret:
+                ctx.audit.security(event="agent_revoked", serverId=conn.server_id)
+                await websocket.close(code=1008)
+                break
     except WebSocketDisconnect:
         pass
     except Exception as exc:  # noqa: BLE001
