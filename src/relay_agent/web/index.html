@@ -181,7 +181,13 @@ async function doBootstrap(){
   setToken(d.token);enter();
 }
 function setToken(t){S.token=t;localStorage.setItem('agent-admin-token',t);}
-function logout(){S.token='';localStorage.removeItem('agent-admin-token');$('#app').classList.add('hidden');$('#login').classList.remove('hidden');}
+async function logout(){
+  // 先通知后端注销会话（断开中继），再清本地登录态
+  try{
+    if(S.token) await fetch('/admin/api/logout',{method:'POST',headers:{'X-Agent-Token':S.token}});
+  }catch(e){}
+  S.token='';localStorage.removeItem('agent-admin-token');$('#app').classList.add('hidden');$('#login').classList.remove('hidden');
+}
 async function enter(){
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
   buildNav();await refresh();render();
