@@ -87,7 +87,7 @@ def _delete_service_sc(name: str) -> None:
     time.sleep(2)
 
 
-def _write_service_xml(name: str, exe_name: str) -> Path:
+def _write_service_xml(name: str, exe_name: str, startmode: str = "Automatic") -> Path:
     """WinSW 只认 exe 同名的配置（WinSW.exe -> WinSW.xml），所以固定写 WinSW.xml。"""
     # WinSW.xml 在 _app 下，%BASE% 就是 _app，exe 在上一级
     xml = f"""<service>
@@ -99,7 +99,7 @@ def _write_service_xml(name: str, exe_name: str) -> Path:
   <workingdirectory>%BASE%\\..</workingdirectory>
   <logpath>%BASE%\\logs</logpath>
   <logmode>rotate</logmode>
-  <startmode>Automatic</startmode>
+  <startmode>{startmode}</startmode>
   <onfailure action="restart" delay="10 sec"/>
 </service>
 """
@@ -108,9 +108,9 @@ def _write_service_xml(name: str, exe_name: str) -> Path:
     return path
 
 
-def install_service(name: str, exe_name: str) -> None:
+def install_service(name: str, exe_name: str, startmode: str = "Automatic") -> None:
     log = _log
-    xml = _write_service_xml(name, exe_name)
+    xml = _write_service_xml(name, exe_name, startmode)
     log(f"service xml: {xml}")
     _delete_service_sc(name)
     log("old service removed (if any), installing")

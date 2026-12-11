@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import os
 import re
 import secrets
 import time
@@ -18,9 +19,9 @@ from shared.protocol.config_models import (
     WhitelistEntry,
 )
 
-# 管理员网页 token（内存，8 小时）
+# 管理员网页 token（内存，8 小时；RELAY_ADMIN_TOKEN_TTL 仅用于测试）
 _TOKENS: dict[str, float] = {}
-_TOKEN_TTL = 8 * 3600
+_TOKEN_TTL = int(os.environ.get("RELAY_ADMIN_TOKEN_TTL", str(8 * 3600)))
 
 
 def _sha256(text: str) -> str:
@@ -38,9 +39,36 @@ def create_app(rt: Runtime) -> FastAPI:
         if token != rt.config.localToken:
             raise HTTPException(status_code=401, detail="bad local token")
 
+    async def _pause_agent() -> None:
+        """断开与中继的 WebSocket 并停止重连（本地 API 保持可用）。"""
+        rt.pause()
+        try:
+            await asyncio.wait_for(rt.close_ws(), timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _pause_if_sessions_expired() -> None:
+        """所有管理会话都过期时自动断开中继连接（随登录态下线）。
+
+        只在“曾经发过 token、且现在全部过期”时触发，避免乱填 token 的请求误触发。
+        """
+        if not _TOKENS:
+            return
+        now = time.time()
+        if any(exp >= now for exp in _TOKENS.values()):
+            return
+        _TOKENS.clear()
+        rt.pause()
+        try:
+            asyncio.get_running_loop().create_task(_pause_agent())
+        except RuntimeError:
+            pass
+
     def check_admin(token: str) -> None:
         exp = _TOKENS.get(token or "")
         if not exp or exp < time.time():
+            if token and token in _TOKENS:
+                _pause_if_sessions_expired()
             raise HTTPException(status_code=401, detail="login required")
 
     def issue_token() -> str:
@@ -99,6 +127,19 @@ def create_app(rt: Runtime) -> FastAPI:
         check(x_local_token)
         rt.resume()
         return {"ok": True, **_agent_state()}
+
+    @app.post("/agent/shutdown")
+    async def agent_shutdown(x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
+        """断开中继并让进程退出：WinSW 随之把服务置为 stopped，释放 exe/dll。"""
+        check(x_local_token)
+        rt.pause()
+        try:
+            await asyncio.wait_for(rt.close_ws(), timeout=5)
+        except Exception:  # noqa: BLE001
+            pass
+        # 延迟退出，先把 HTTP 响应送回去
+        asyncio.get_running_loop().call_later(1.0, os._exit, 0)
+        return {"ok": True, "shutdown": True}
 
     @app.put("/config")
     async def put_config(body: dict, x_local_token: str = Header(default="", alias="X-Local-Token")) -> dict:
@@ -183,6 +224,7 @@ def create_app(rt: Runtime) -> FastAPI:
             body.get("password") or ""
         ) != rt.config.adminPasswordSha256:
             raise HTTPException(status_code=401, detail="用户名或密码错误")
+        rt.resume()  # 登录即恢复与中继的连接
         return {"token": issue_token(), "username": rt.config.adminUser}
 
     @app.post("/admin/api/bootstrap")
@@ -196,6 +238,7 @@ def create_app(rt: Runtime) -> FastAPI:
         cfg.adminUser = (body.get("username") or "admin").strip() or "admin"
         cfg.adminPasswordSha256 = _sha256(password)
         rt.update(cfg)
+        rt.resume()  # 首次设置密码即恢复与中继的连接
         return {"token": issue_token(), "username": cfg.adminUser}
 
     @app.post("/admin/api/logout")

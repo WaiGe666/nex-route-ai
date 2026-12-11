@@ -178,6 +178,20 @@ def resume_agent(port: int, token: str) -> bool:
         return False
 
 
+def shutdown_agent(port: int, token: str) -> bool:
+    """让 Agent 服务进程退出（WinSW 随即将服务置为 stopped，释放 exe/dll）。"""
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/agent/shutdown",
+        method="POST",
+        headers={"X-Local-Token": token},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return bool(json.loads(resp.read() or b"{}").get("ok"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _kill_profile_processes(profile_dir: Path) -> None:
     """结束还在用这个窗口 profile 的浏览器进程（不影响用户自己的浏览器）。"""
     name = str(profile_dir).replace("'", "''")
@@ -271,8 +285,10 @@ def open_window(port: int, token: str, profile_dir: Path, log=None) -> bool:
     except KeyboardInterrupt:
         pass
     if log:
-        log("窗口已关闭，正在断开与中继的连接")
-    pause_agent(port, token)
-    time.sleep(1.5)
+        log("窗口已关闭，正在断开并停止 Agent ...")
+    # 先断开连接，再让服务进程退出（否则 exe/dll 一直被占用，无法覆盖安装）
+    if not shutdown_agent(port, token):
+        pause_agent(port, token)
+    time.sleep(2.0)
     _kill_profile_processes(profile_dir)
     return True

@@ -114,12 +114,29 @@ def _wait_port(port: int, seconds: int = 30) -> bool:
     return False
 
 
+def _ensure_manual_start() -> None:
+    """把已存在的服务改成手动启动（开机不自启），需要管理员。"""
+    if not service.is_admin():
+        return
+    try:
+        import subprocess
+
+        subprocess.run(
+            ["sc", "config", SERVICE_NAME, "start=", "demand"],
+            capture_output=True,
+            timeout=10,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _ensure_service_running() -> None:
     if service.service_exists(SERVICE_NAME):
+        _ensure_manual_start()
         if not service.service_running(SERVICE_NAME):
             service.start_service(SERVICE_NAME)
     else:
-        service.install_service(SERVICE_NAME, EXE_NAME)
+        service.install_service(SERVICE_NAME, EXE_NAME, startmode="Manual")
 
 
 def _do_install(values: dict, log) -> dict:
@@ -141,7 +158,7 @@ def _do_install(values: dict, log) -> dict:
         log(f"     本机管理员账号：{user}（面板 127.0.0.1:{cfg.localApiPort}/admin/）")
 
     log("[2/5] 注册 Windows 服务 RelayExecAgent ...")
-    service.install_service(SERVICE_NAME, EXE_NAME)
+    service.install_service(SERVICE_NAME, EXE_NAME, startmode="Manual")
 
     log("[3/5] 启动服务 ...")
     log("[4/5] 等待 Agent 本地接口 %s 就绪 ..." % cfg.localApiPort)
