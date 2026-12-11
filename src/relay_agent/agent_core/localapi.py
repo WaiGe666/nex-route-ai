@@ -311,6 +311,14 @@ def create_app(rt: Runtime) -> FastAPI:
             cfg.switches = Switches(**{**cfg.switches.model_dump(), **body["switches"]})
         if isinstance(body.get("permissions"), dict):
             cfg.permissions = Permissions(**body["permissions"])
+        # 两层开关必须一致：Runtime.check 先查旧 switches，再查 permissions。
+        # 面板只提交 permissions，这里把 switches 同步过去，避免“面板开了还是被拒”。
+        cfg.switches.enableShellExec = cfg.permissions.exec.shell
+        cfg.switches.enablePythonExec = cfg.permissions.exec.python
+        cfg.switches.enableFileDelete = cfg.permissions.files.delete
+        cfg.switches.enableFileUpload = cfg.permissions.files.write
+        cfg.switches.enableFileDownload = cfg.permissions.files.download
+        cfg.switches.enableSystemOp = cfg.permissions.system.service
         rt.update(cfg)
         return {"ok": True}
 
