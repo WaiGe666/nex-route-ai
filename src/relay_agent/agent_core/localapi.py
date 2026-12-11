@@ -244,6 +244,10 @@ def create_app(rt: Runtime) -> FastAPI:
     @app.post("/admin/api/logout")
     async def admin_logout(x_agent_token: str = Header(default="", alias="X-Agent-Token")) -> dict:
         _TOKENS.pop(x_agent_token, None)
+        # 没有其他有效会话了就断开中继（登出 = 下线）
+        if not any(exp >= time.time() for exp in _TOKENS.values()):
+            _TOKENS.clear()
+            await _pause_agent()
         return {"ok": True}
 
     @app.get("/admin/api/overview")

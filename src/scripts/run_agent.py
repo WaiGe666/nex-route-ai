@@ -282,9 +282,7 @@ def _app_mode() -> None:
 
     from relay_agent.gui import app_window
 
-    # 上次关窗口时暂停过连接，这里恢复
-    app_window.resume_agent(port, cfg.localToken)
-
+    # 不在开窗口时自动连中继：由用户在窗口里登录后才会 resume（见 localapi 登录逻辑）
     ok = app_window.open_window(
         port,
         cfg.localToken,

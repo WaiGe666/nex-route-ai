@@ -90,11 +90,11 @@ class Runtime:
         self.mtime = CONFIG_PATH.stat().st_mtime
         self.tasks: dict[str, object] = {}
         self.connected = False
-        # App 窗口关闭后暂停与中继的连接（服务进程仍在，只是断开 WebSocket）
-        self.paused = False
+        # 默认不连中继：必须在本地面板登录（或调 /agent/resume）后才上线。
+        # 关窗 / 会话过期会重新置为暂停。
+        self.paused = True
         self.ws = None
         self._resume_event = asyncio.Event()
-        self._resume_event.set()
         from relay_agent.agent_core.history import HistoryStore
 
         self.history = HistoryStore(self.config.historyLimit)
