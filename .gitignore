@@ -6,11 +6,13 @@ build/tmp/
 # 构建工具
 .build-tools/
 
-# 临时/调试
+# 临时 / 调试
 .tmp/
 .tmp2/
 .idea/
 *.log
+*.tmp
+*.bak
 
 # Python
 __pycache__/
@@ -19,6 +21,9 @@ __pycache__/
 .deps/
 .venv/
 venv/
+.env
+.env.*
+!.env.example
 
 # 运行时数据（绝不入库）
 data/
@@ -26,6 +31,17 @@ logs/
 tmp/
 chrome-profile/
 _app/
+relay.yaml
+agent.yaml
 
 # 压缩包
 *.zip
+
+# 本地密钥与数据库文件
+*.key
+*.pem
+*.p12
+*.pfx
+*.db
+*.sqlite
+*.sqlite3
