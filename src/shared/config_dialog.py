@@ -42,9 +42,9 @@ def run_install_window(install_fn, title: str = "RelayExec 中继平台") -> dic
     )
 
     ttk.Label(form, text="管理员密码").grid(row=1, column=0, sticky="w", pady=5)
-    pw_entry = ttk.Entry(form, textvariable=pw_var, width=28, show="*")
+    pw_entry = ttk.Entry(form, textvariable=pw_var, width=28)
     pw_entry.grid(row=1, column=1, columnspan=2, sticky="w", pady=5)
-    ttk.Label(form, text="至少 6 位", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+    ttk.Label(form, text="至少 6 位（明文显示，便于核对）", foreground="#999", font=("Microsoft YaHei", 8)).grid(
         row=1, column=3, sticky="w", padx=8
     )
     pw_entry.focus_set()
@@ -222,8 +222,13 @@ def run_progress_window(install_fn, title: str = "RelayExec Agent") -> dict:
     return state
 
 
-def run_agent_install_window(install_fn, relay_url: str, title: str = "RelayExec Agent") -> dict:
-    """Agent 安装窗口：显示中继地址，设置本机管理员账号密码，再显示进度。"""
+def run_agent_install_window(
+    install_fn,
+    relay_url: str,
+    title: str = "RelayExec Agent",
+    default_port: int = 10101,
+) -> dict:
+    """Agent 安装窗口：显示中继地址，设置本机管理员账号密码和本地端口，再显示进度。"""
     import tkinter as tk
     from tkinter import ttk
 
@@ -231,7 +236,7 @@ def run_agent_install_window(install_fn, relay_url: str, title: str = "RelayExec
     root = tk.Tk()
     root.title(f"{title} - 安装")
     root.resizable(False, False)
-    root.geometry("600x470")
+    root.geometry("600x520")
 
     frame = ttk.Frame(root, padding=16)
     frame.pack(fill="both", expand=True)
@@ -239,7 +244,7 @@ def run_agent_install_window(install_fn, relay_url: str, title: str = "RelayExec
     ttk.Label(frame, text=title, font=("Microsoft YaHei", 15, "bold")).pack(anchor="w")
     ttk.Label(
         frame,
-        text="设置本机管理账号（安装后用它在 127.0.0.1:10101/admin/ 查看执行记录和改权限）",
+        text=f"设置本机管理账号（安装后用它在 127.0.0.1:{default_port}/admin/ 查看执行记录和改权限）",
         foreground="#666",
     ).pack(anchor="w", pady=(2, 10))
 
@@ -253,16 +258,27 @@ def run_agent_install_window(install_fn, relay_url: str, title: str = "RelayExec
 
     user_var = tk.StringVar(value="admin")
     pw_var = tk.StringVar()
+    port_var = tk.StringVar(value=str(default_port))
     ttk.Label(form, text="管理员账号").grid(row=1, column=0, sticky="w", pady=4)
     ttk.Entry(form, textvariable=user_var, width=24).grid(row=1, column=1, sticky="w", padx=8)
 
     ttk.Label(form, text="管理员密码").grid(row=2, column=0, sticky="w", pady=4)
-    pw_entry = ttk.Entry(form, textvariable=pw_var, width=24, show="*")
+    pw_entry = ttk.Entry(form, textvariable=pw_var, width=24)
     pw_entry.grid(row=2, column=1, sticky="w", padx=8)
-    ttk.Label(form, text="至少 6 位", foreground="#999", font=("Microsoft YaHei", 8)).grid(
+    ttk.Label(form, text="至少 6 位（明文显示，便于核对）", foreground="#999", font=("Microsoft YaHei", 8)).grid(
         row=2, column=2, sticky="w"
     )
     pw_entry.focus_set()
+
+    ttk.Label(form, text="本地端口").grid(row=3, column=0, sticky="w", pady=4)
+    port_entry = ttk.Entry(form, textvariable=port_var, width=12)
+    port_entry.grid(row=3, column=1, sticky="w", padx=8)
+    ttk.Label(
+        form,
+        text=f"默认 {default_port}，被占用可改成别的端口",
+        foreground="#999",
+        font=("Microsoft YaHei", 8),
+    ).grid(row=3, column=2, sticky="w")
 
     btns = ttk.Frame(frame)
     btns.pack(fill="x", pady=(10, 8))
@@ -288,10 +304,12 @@ def run_agent_install_window(install_fn, relay_url: str, title: str = "RelayExec
     def finish() -> None:
         start_btn.configure(state="normal")
         if state["ok"]:
+            info = state["info"] or {}
+            port = info.get("port", default_port)
             log("")
             log("=" * 46)
             log("安装成功，Agent 已在后台运行")
-            log("面板：http://127.0.0.1:10101/admin/")
+            log(f"面板：http://127.0.0.1:{port}/admin/")
             log("用刚设置的账号密码登录")
             log("=" * 46)
             start_btn.configure(text="关闭", command=root.destroy)
@@ -312,15 +330,20 @@ def run_agent_install_window(install_fn, relay_url: str, title: str = "RelayExec
     def on_start() -> None:
         user = user_var.get().strip()
         password = pw_var.get().strip()
+        port_text = port_var.get().strip()
         if not user:
             log("[错误] 管理员账号不能为空")
             return
         if len(password) < 6:
             log("[错误] 密码至少 6 位")
             return
+        if not port_text.isdigit() or not (1 <= int(port_text) <= 65535):
+            log("[错误] 端口必须是 1-65535 的数字")
+            return
         start_btn.configure(text="安装中...", state="disabled")
-        log("开始安装 ...")
-        threading.Thread(target=worker, args=({"user": user, "password": password},), daemon=True).start()
+        log(f"开始安装（端口 {port_text}）...")
+        values = {"user": user, "password": password, "port": int(port_text)}
+        threading.Thread(target=worker, args=(values,), daemon=True).start()
 
     start_btn.configure(command=on_start)
     root.protocol("WM_DELETE_WINDOW", root.destroy)

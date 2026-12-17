@@ -166,15 +166,22 @@ def _do_install(values: dict, log) -> dict:
     log(f"     relayUrl : {cfg.relayUrl}")
     log(f"     serverId : {cfg.serverId or '(自动注册)'}")
 
+    from relay_agent.config.loader import save_config
+
+    changed = False
+    port = values.get("port")
+    if port and int(port) != cfg.localApiPort:
+        cfg.localApiPort = int(port)
+        changed = True
     user = values.get("user") or "admin"
     password = values.get("password") or ""
     if password:
-        from relay_agent.config.loader import save_config
-
         cfg.adminUser = user
         cfg.adminPasswordSha256 = hashlib.sha256(password.encode()).hexdigest()
+        changed = True
+    if changed:
         save_config(cfg)
-        log(f"     本机管理员账号：{user}（面板 127.0.0.1:{cfg.localApiPort}/admin/）")
+    log(f"     本机管理员账号：{cfg.adminUser}（面板 127.0.0.1:{cfg.localApiPort}/admin/）")
 
     log("[2/5] 注册 Windows 服务 RelayExecAgent ...")
     service.install_service(SERVICE_NAME, EXE_NAME, startmode="Manual")
@@ -222,7 +229,7 @@ def _install_interactive() -> None:
         return
 
     # 安装完成后由 _app_mode 打开 App 窗口
-    config_dialog.run_agent_install_window(_do_install, relay_url)
+    config_dialog.run_agent_install_window(_do_install, relay_url, default_port=DEFAULT_PORT)
 
 
 def _single_instance() -> bool:
