@@ -104,13 +104,32 @@ def _run_foreground() -> None:
     agent_main()
 
 
-def _wait_port(port: int, seconds: int = 30) -> bool:
+def _is_agent(port: int) -> bool:
+    """确认端口上跑的是本 Agent（而不是别的程序）。"""
+    try:
+        import urllib.request
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/admin/", timeout=1.5) as resp:
+            body = resp.read(4096)
+            return resp.status == 200 and b"RelayExec Agent" in body
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _port_in_use(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def _wait_agent(port: int, seconds: int = 30) -> bool:
+    """等到端口上真正是本 Agent 的本地面板为止（仅 TCP 通不算）。"""
     for _ in range(max(1, seconds)):
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=1):
-                return True
-        except OSError:
-            time.sleep(1)
+        if _is_agent(port):
+            return True
+        time.sleep(1)
     return False
 
 
@@ -162,8 +181,8 @@ def _do_install(values: dict, log) -> dict:
 
     log("[3/5] 启动服务 ...")
     log("[4/5] 等待 Agent 本地接口 %s 就绪 ..." % cfg.localApiPort)
-    if not _wait_port(int(cfg.localApiPort), 30):
-        raise RuntimeError(f"30 秒内 127.0.0.1:{cfg.localApiPort} 未监听")
+    if not _wait_agent(int(cfg.localApiPort), 30):
+        raise RuntimeError(f"30 秒内 127.0.0.1:{cfg.localApiPort} 未就绪（可能端口被其他程序占用）")
 
     log("[5/5] Agent 已启动，正在连接中转机 ...")
     time.sleep(2)
@@ -246,11 +265,16 @@ def _app_mode() -> None:
                 _message("RelayExec Agent", "安装需要管理员权限，请在弹窗中允许。")
                 return
         _log("首次安装流程结束，等待服务就绪")
-        if not _wait_port(DEFAULT_PORT, 300):
+        try:
+            _port = int(_read_cfg().localApiPort)
+        except Exception:  # noqa: BLE001
+            _port = DEFAULT_PORT
+        if not _wait_agent(_port, 300):
+            extra = "（端口被其他程序占用）" if _port_in_use(_port) else ""
             _message(
                 "RelayExec Agent",
-                "安装未完成或服务未启动（127.0.0.1:%s 无响应）。\n\n"
-                "请重新双击运行；详细日志见 _app\\logs\\install.log" % DEFAULT_PORT,
+                "安装未完成或服务未启动（127.0.0.1:%s 无响应）%s。\n\n"
+                "请重新双击运行；详细日志见 _app\\logs\\install.log" % (_port, extra),
             )
             return
 
@@ -261,7 +285,7 @@ def _app_mode() -> None:
         return
     port = int(cfg.localApiPort)
 
-    if not _wait_port(port, 1):
+    if not _is_agent(port):
         if service.is_admin():
             try:
                 _ensure_service_running()
@@ -272,8 +296,9 @@ def _app_mode() -> None:
             if not service.elevate(["--start-service"]):
                 _message("RelayExec Agent", "启动后台服务需要管理员权限，请在弹窗中允许。")
                 return
-        if not _wait_port(port, 90):
-            _message("RelayExec Agent", f"后台服务未在 90 秒内启动（127.0.0.1:{port}）。")
+        if not _wait_agent(port, 90):
+            extra = f"\n\n端口 {port} 现在被其他程序占用，请关闭该程序或换端口。" if _port_in_use(port) else ""
+            _message("RelayExec Agent", f"后台服务未在 90 秒内启动（127.0.0.1:{port}）。{extra}")
             return
         try:
             cfg = _read_cfg()
