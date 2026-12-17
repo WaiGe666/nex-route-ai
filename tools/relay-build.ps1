@@ -257,7 +257,10 @@ function Invoke-Clean {
 }
 
 function Get-PackageFiles([string]$PackageDir) {
-    $excludeDirs = @(".deps", "__pycache__", "logs", "tmp", "data", "chrome-profile", "_app")
+    # 注意：_app 不能整体排除 —— 里面的 WinSW.exe / packaging / version.txt 是安装必需的；
+    # 运行时数据（relay_agent、logs、window-profile）由上面的 $SkipDirs 在复制 exe 时排除，
+    # build 时 _app 是重新创建的，不会带测试残留。
+    $excludeDirs = @(".deps", "__pycache__", "logs", "tmp", "data", "chrome-profile")
     $excludeFiles = @("agent_config.json")
     $items = @(Get-ChildItem -LiteralPath $PackageDir -Recurse -File)
     return @($items | Where-Object {
